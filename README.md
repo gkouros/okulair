@@ -130,7 +130,8 @@ user. Only dependency installation needs sudo.
 The installer builds a Release version with AI and PDF support. The default
 build directory is `build-install-qt5/` on the Ubuntu 24.04 path and
 `build-install/` on the standard path. Both install to
-`~/.local/opt/okulair` by default. Launch OkulAIr with:
+`~/.local/opt/okulair` by default. The installer adds **OkulAIr** to your
+application menu. You can also launch it from a terminal:
 
 ```bash
 "$HOME/.local/opt/okulair/bin/okulair" /path/to/paper.pdf
