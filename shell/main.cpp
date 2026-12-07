@@ -121,12 +121,15 @@ int main(int argc, char **argv)
 #endif
 
     KAboutData aboutData = okularAboutData();
-    KAboutData::setApplicationData(aboutData);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0) && defined(Q_OS_LINUX)
-    QGuiApplication::setDesktopFileName(QStringLiteral("org.okulair.Experimental"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("OkulAIr"));
+    aboutData.setDisplayName(QStringLiteral("OkulAIr"));
+    aboutData.setShortDescription(i18n("Read and annotate documents with AI assistance"));
+#ifdef Q_OS_LINUX
+    const QString desktopFile = qEnvironmentVariable("OKULAIR_DESKTOP_FILE");
+    if (!desktopFile.isEmpty()) {
+        aboutData.setDesktopFileName(desktopFile);
+    }
 #endif
-    // set icon for shells which do not use desktop file metadata
+    KAboutData::setApplicationData(aboutData);
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/okulair/app-icon.png")));
 
     KCrash::initialize();

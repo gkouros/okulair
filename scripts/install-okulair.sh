@@ -114,10 +114,32 @@ install -m 644 "$build_dir/prefix.sh" "$prefix/okulair-env.sh"
 {
     printf '#!/usr/bin/env bash\nset -eo pipefail\n'
     printf 'source %q\n' "$prefix/okulair-env.sh"
+    printf 'export OKULAIR_DESKTOP_FILE=org.okulair.OkulAIr\n'
+    printf 'export RESOURCE_NAME=org.okulair.OkulAIr\n'
     printf 'if command -v dbus-run-session >/dev/null 2>&1; then\n'
     printf '    exec dbus-run-session -- %q "$@"\n' "$prefix/bin/okular"
     printf 'fi\n'
     printf 'exec %q "$@"\n' "$prefix/bin/okular"
 } > "$prefix/bin/okulair"
 chmod +x "$prefix/bin/okulair"
+
+# Register the private-prefix installation with the desktop session.
+# Desktop Entry Exec arguments have both a value escaping layer and a quoting layer.
+# Keep percent signs literal so the path cannot be read as a field code.
+exec_path=$(printf '%s' "$prefix/bin/okulair" | sed -e 's/\\/\\\\\\\\/g' -e 's/["$`]/\\\\&/g' -e 's/%/%%/g')
+icon_path="$prefix/share/icons/hicolor/128x128/apps/okulair.png"
+icon_path=${icon_path//\\/\\\\}
+applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$applications_dir"
+cat > "$applications_dir/org.okulair.OkulAIr.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=OkulAIr
+Comment=Read and annotate documents with AI assistance
+Exec="$exec_path" %U
+Icon=$icon_path
+Terminal=false
+Categories=Office;Viewer;
+StartupWMClass=org.okulair.OkulAIr
+DESKTOP
 printf '\nInstalled OkulAIr. Launch with:\n  %q /path/to/paper.pdf\n' "$prefix/bin/okulair"

@@ -8,7 +8,6 @@
 
 #include <KConfigGroup>
 #include <KIO/OpenFileManagerWindowJob>
-#include <KIconLoader>
 #include <KSharedConfig>
 
 #include <QAction>
@@ -156,7 +155,7 @@ WelcomeScreen::~WelcomeScreen()
 void WelcomeScreen::showEvent(QShowEvent *e)
 {
     if (appIcon->pixmap(Qt::ReturnByValue).isNull()) {
-        appIcon->setPixmap(QIcon::fromTheme(QStringLiteral("okular")).pixmap(KIconLoader::SizeEnormous));
+        appIcon->setPixmap(QIcon(QStringLiteral(":/okulair/app-icon.png")).pixmap(128));
     }
 
     QWidget::showEvent(e);
