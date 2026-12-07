@@ -135,9 +135,8 @@ is not a substitute for saving the PDF; stale recovery copies are retained for
 manual inspection under the app data directory's `okulair-recovery/` folder.
 
 Whole-paper mode sends the extracted text with the conversation. Scoped modes
-send the selected/visible evidence instead. Input over 120,000 characters is
-rejected rather than silently truncated.
-The provider/model can impose a smaller context limit. Scanned pages need OCR;
+send the selected/visible evidence instead. The provider and model enforce their
+own request and context limits. Scanned pages need OCR;
 whole-paper mode is text-only. Current-view mode can interpret figures and tables
 through an image-capable model. Page links are model-proposed
 navigation aids, not proof of claim support: verify the source text. Interrupted
@@ -270,8 +269,8 @@ At most four attachments are accepted per message. Source files must be at most
 10 MiB. PDF text extraction is limited to 200 pages, respects copy restrictions,
 and accepts at most 80,000 extracted characters per attachment; scanned PDFs need
 screenshots or OCR outside the app. PDF figures are not extracted from attachments.
-The combined conversation/evidence input limit remains 120,000 characters; nothing
-is silently truncated. Images are resized to at most 1600 pixels and reduced to
+The provider can reject a request if the combined conversation and evidence
+exceed its limits. Images are resized to at most 1600 pixels and reduced to
 fit 4 MiB per image. Their resized PNGs, filenames, and extracted attachment text
 are embedded in the conversation note, and included on subsequent chat turns.
 Original binary PDFs/text files and source filesystem paths are not embedded.
