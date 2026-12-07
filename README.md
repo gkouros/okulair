@@ -80,43 +80,70 @@ the planned OkulAIr AI features.
 
 ## Building and installing
 
-The desktop build requires CMake 3.22+, Qt 6.8+, KDE Frameworks 6.13+, and
-Poppler 25.03+ for PDF support. Your distribution must provide these versions.
+### Which build should I install?
 
-On Ubuntu/Debian, clone the checkout and run the installer:
+| Your system | Branch | Build |
+| --- | --- | --- |
+| Ubuntu 24.04 LTS using its standard packages | [`ubuntu-24.04-port`](https://github.com/gkouros/okulair/tree/ubuntu-24.04-port) | Experimental native build with Qt 5 and KDE Frameworks 5. PDF signing is disabled. |
+| A system with Qt 6.8+, KDE Frameworks 6.13+, and Poppler 25.03+ | [`master`](https://github.com/gkouros/okulair/tree/master) | Standard Qt 6 build. Check the dependency versions available on your Ubuntu or Debian release. |
+
+Both builds require CMake 3.22 or later. See the [Ubuntu 24.04 port notes](https://github.com/gkouros/okulair/blob/ubuntu-24.04-port/docs/ubuntu-24.04-port.md) for known limitations.
+
+### Ubuntu 24.04 LTS
 
 ```bash
-git clone https://github.com/gkouros/okulair.git
+git clone --branch ubuntu-24.04-port https://github.com/gkouros/okulair.git
+cd okulair
+./scripts/install-okulair.sh --ubuntu-24.04 --install-deps
+```
+
+To update an existing checkout on `ubuntu-24.04-port`, run:
+
+```bash
+git pull --ff-only
+./scripts/install-okulair.sh --ubuntu-24.04
+```
+
+Keep `--ubuntu-24.04` on every rebuild so the installer selects Qt 5.
+
+### Ubuntu or Debian with the required Qt 6 stack
+
+```bash
+git clone --branch master https://github.com/gkouros/okulair.git
 cd okulair
 ./scripts/install-okulair.sh --install-deps
 ```
 
-`--install-deps` uses apt and sudo to install build dependencies. Omit that flag
-if dependencies are already installed. Run the script as your normal user; only
-the dependency installation needs sudo.
+To update an existing checkout on `master`, run:
 
-The script builds a Release version with AI and PDF support in `build-install/`
-and installs into `~/.local/opt/okulair`. Handbook generation is disabled to avoid
-requiring KDE DocTools translation data. Launch the installed application with:
+```bash
+git pull --ff-only
+./scripts/install-okulair.sh
+```
+
+### Installation and launch
+
+`--install-deps` uses apt and sudo to install build dependencies. You can omit
+it if the dependencies are already installed. Run the script as your normal
+user. Only dependency installation needs sudo.
+
+The installer builds a Release version with AI and PDF support. The default
+build directory is `build-install-qt5/` on the Ubuntu 24.04 path and
+`build-install/` on the standard path. Both install to
+`~/.local/opt/okulair` by default. Launch OkulAIr with:
 
 ```bash
 "$HOME/.local/opt/okulair/bin/okulair" /path/to/paper.pdf
 ```
 
-The `okulair` launcher sets runtime paths and starts a separate D-Bus session so
-PDFs are not forwarded to an already running system Okular. The underlying
-executable, plugins, and resources still use upstream names; keep a separate
-installation prefix.
-
-To rebuild and update the installation after changing or updating the source:
-
-```bash
-./scripts/install-okulair.sh
-```
+The launcher sets runtime paths and starts a separate D-Bus session so PDFs
+are not forwarded to a running system Okular. The executable, plugins, and
+resources still use upstream names. Use different installation prefixes to
+keep the Qt 5 and Qt 6 builds side by side.
 
 Use `--prefix PATH`, `--build-dir PATH`, or `--jobs N` to customize the install
-location, build directory, or parallelism (default: 4 jobs). Choose a writable
-installation prefix. Run `./scripts/install-okulair.sh --help` for all options.
+location, build directory, or parallelism (default: 4 jobs). Run
+`./scripts/install-okulair.sh --help` for all options.
 
 For manual CMake builds, the development launcher, and tests, see
 [development instructions](docs/development.md). The installer disables tests;
