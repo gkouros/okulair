@@ -1,5 +1,7 @@
 # Ubuntu 24.04 native port
 
+For branch selection, installation, and updates, see [Building and installing](../README.md#building-and-installing).
+
 Status: experimental. The `--ubuntu-24.04` installer option builds against
 Ubuntu 24.04's Qt 5 / KDE Frameworks 5 packages; the default installer still
 uses the Qt 6 / KDE Frameworks 6 build.
