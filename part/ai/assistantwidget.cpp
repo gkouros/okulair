@@ -1286,17 +1286,8 @@ void AssistantWidget::extract(int page, quint64 generation)
         const auto text = m_document->page(page)->text();
         m_pages.append(text);
         m_context += QStringLiteral("\n--- PAGE %1 ---\n%2").arg(page + 1).arg(text);
-        qsizetype historySize = 0;
-        for (const auto &entry : m_session.messages) {
-            if (m_kind != QLatin1String("highlights") && messageInWorkspace(entry.toObject())) historySize += entry.toObject().value(QStringLiteral("content")).toString().size();
-        }
         if (m_kind == QLatin1String("highlights") && (m_pages.size() > 200 || m_context.size() > 2000000)) {
             setBusy(false); showError(i18n("Highlighting is limited to 200 pages / two million extracted characters. Use a selection or view for this document.")); return;
-        }
-        if (m_kind != QLatin1String("highlights") && m_context.size() + historySize + m_pending.size() > 120000) {
-            setBusy(false);
-            m_status->setText(i18n("This document and conversation exceed the first version's 120,000-character input limit. Nothing was sent. Retrieval for longer documents is planned."));
-            return;
         }
         QTimer::singleShot(0, this, [this, page, generation] { extract(page + 1, generation); });
         return;
@@ -1325,16 +1316,6 @@ void AssistantWidget::sendRequest()
             QJsonArray{QJsonObject{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), m_pending}}});
         return;
     }
-    qsizetype inputSize = m_context.size() + m_pending.size();
-    for (const auto &entry : m_attachments) inputSize += entry.toObject().value(QStringLiteral("text")).toString().size();
-    for (const auto &entry : m_session.messages) {
-        const auto message = entry.toObject();
-        if (!messageInWorkspace(message)) continue;
-        for (const auto &entry : message.value(QStringLiteral("attachments")).toArray()) inputSize += entry.toObject().value(QStringLiteral("text")).toString().size();
-        if (message.value(QStringLiteral("kind")) != QLatin1String("highlights"))
-            inputSize += message.value(QStringLiteral("content")).toString().size() + message.value(QStringLiteral("context")).toObject().value(QStringLiteral("text")).toString().size();
-    }
-    if (inputSize > 120000) { setBusy(false); showError(i18n("This context and conversation exceed the 120,000-character limit. Nothing was sent.")); return; }
     const bool highlighting = m_kind == QLatin1String("highlights");
     if (!highlighting) {
         const auto old = m_session;

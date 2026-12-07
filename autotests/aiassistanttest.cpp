@@ -96,6 +96,11 @@ public:
                 }
                 if (defer && defer(input)) return;
                 socket->setProperty("sent", true);
+                if (!httpErrorResponse.isEmpty()) {
+                    socket->write(httpErrorResponse);
+                    socket->disconnectFromHost();
+                    return;
+                }
                 if (input.startsWith("GET ")) {
                     socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"+QJsonDocument(QJsonObject{{QStringLiteral("data"),models}}).toJson(QJsonDocument::Compact));
                     socket->disconnectFromHost();
@@ -124,6 +129,7 @@ public:
     }
     QPointer<QTcpSocket> streamSocket;
     QByteArray request;
+    QByteArray httpErrorResponse;
     QString answer = QStringLiteral("An answer [p. 1]. <img src=\"https://example.com/tracker\">");
     bool hold = false;
 };
@@ -178,6 +184,7 @@ private Q_SLOTS:
     void focusedContext_data();
     void focusedContext();
     void missingSelectionDoesNotSend();
+    void largeDocumentReachesProvider();
     void movableChatDock();
     void legacyHighlightsStayOutOfChat();
     void rememberedSharing();
@@ -454,6 +461,39 @@ void AiAssistantTest::focusedContext()
     QCOMPARE(context.value(QStringLiteral("visual")).toBool(), scope == 2);
     QVERIFY(!session.encode().contains(QLatin1String("base64"))); // Image bytes never enter the PDF note.
     QVERIFY(widget.findChild<QTextBrowser *>()->toPlainText().contains(focus.label));
+}
+
+void AiAssistantTest::largeDocumentReachesProvider()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath(QStringLiteral("long.pdf"));
+    {
+        QPdfWriter pdf(path);
+        pdf.setResolution(72);
+        QPainter painter(&pdf);
+        painter.setFont(QFont(QStringLiteral("Monospace"), 9));
+        for (int page = 1; page <= 55; ++page) {
+            if (page > 1) QVERIFY(pdf.newPage());
+            for (int line = 1; line <= 46; ++line) {
+                painter.drawText(20, 15 * line, QStringLiteral("Synthetic evidence on page %1, line %2. Provider decides whether this fits.").arg(page).arg(line));
+            }
+        }
+    }
+    Okular::Document document(nullptr);
+    QVERIFY(open(document, path));
+    FakeEndpoint server;
+    server.httpErrorResponse = "HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    AssistantWidget widget(&document, nullptr);
+    configure(widget, server);
+    answerSharing();
+    widget.findChild<QPlainTextEdit *>(QStringLiteral("aiQuestion"))->setPlainText(QStringLiteral("What is 1+1?"));
+    widget.findChild<QPushButton *>(QStringLiteral("aiAsk"))->click();
+    auto *status = widget.findChild<KMessageWidget *>(QStringLiteral("aiStatus"));
+    QTRY_VERIFY(status->text().contains(QStringLiteral("HTTP 413")));
+    QVERIFY(server.request.size() > 120000);
+    QVERIFY(server.request.contains("Synthetic evidence on page 55, line 1."));
 }
 
 void AiAssistantTest::missingSelectionDoesNotSend()

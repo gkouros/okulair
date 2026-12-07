@@ -50,8 +50,8 @@ acceptance gates.
 | Keep your work | Save the PDF to embed conversations, tab contexts and notes in a page-one note, alongside standard highlights; local recovery copies protect completed turns |
 
 The first PDF save/reopen portability tests pass using a standard text note;
-a document-level storage backend is future work. Inputs over 120,000 characters
-are rejected rather than silently truncated. OCR and autosave are not implemented yet. Current-view
+a document-level storage backend is future work. The selected provider and model
+determine how much chat context can be sent. OCR and autosave are not implemented yet. Current-view
 questions can include figures through image-capable models; whole-paper input
 remains text-only. ChatGPT credentials are saved atomically in owner-only local
 files; other provider API keys remain in memory. Press **Ctrl+S** to make work portable.

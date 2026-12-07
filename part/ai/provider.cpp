@@ -367,7 +367,11 @@ void Provider::start(const Connection &connection, const QString &instructions, 
             error = connection.protocol == Protocol::ChatGPT
                 ? QStringLiteral("ChatGPT connection failed (HTTP %1). Reconnect your account or review ChatGPT Settings → Usage. No API-key billing was used.").arg(status)
                 : QStringLiteral("Provider HTTP error %1. Check the selected service, credentials, model, and account limits.").arg(status);
-            if (sentImage && (status == 400 || status == 422)) error = QStringLiteral("The model or service rejected this image request (HTTP %1). Choose a model that supports images, or use Selected text for text-only questions.").arg(status);
+            if (status == 413) {
+                error = QStringLiteral("The provider rejected the request because it was too large (HTTP 413). Try a smaller document selection or a new chat.");
+            } else if (sentImage && (status == 400 || status == 422)) {
+                error = QStringLiteral("The model or service rejected this image request (HTTP %1). Choose a model that supports images, or use Selected text for text-only questions.").arg(status);
+            }
         } else if (error.isEmpty() && (reply->error() != QNetworkReply::NoError || !stream->complete)) {
             error = QStringLiteral("The connection ended before the response completed.");
         } else if (error.isEmpty() && stream->text.trimmed().isEmpty()) {
