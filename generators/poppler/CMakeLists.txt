@@ -3,7 +3,7 @@ add_definitions(-DTRANSLATION_DOMAIN="okular_poppler")
 
 add_subdirectory( conf )
 
-set(CMAKE_REQUIRED_LIBRARIES Poppler::Qt6 Qt6::Core Qt6::Gui)
+set(CMAKE_REQUIRED_LIBRARIES Poppler::Qt${OKULAIR_QT_MAJOR} Qt${OKULAIR_QT_MAJOR}::Core Qt${OKULAIR_QT_MAJOR}::Gui)
 
 include_directories(
    ${CMAKE_CURRENT_SOURCE_DIR}/../..
@@ -28,14 +28,14 @@ kconfig_add_kcfg_files(okularGenerator_poppler_PART_SRCS GENERATE_MOC conf/pdfse
 
 okular_add_generator(okularGenerator_poppler ${okularGenerator_poppler_PART_SRCS})
 
-target_link_libraries(okularGenerator_poppler okularcore KF6::I18n KF6::Completion KF6::KIOWidgets Poppler::Qt6 Qt6::Xml)
+target_link_libraries(okularGenerator_poppler okularcore KF${OKULAIR_QT_MAJOR}::I18n KF${OKULAIR_QT_MAJOR}::Completion KF${OKULAIR_QT_MAJOR}::KIOWidgets Poppler::Qt${OKULAIR_QT_MAJOR} Qt${OKULAIR_QT_MAJOR}::Xml)
 
 ########### autotests ###############
 
 if(BUILD_TESTING)
     ecm_add_test(autotests/testimagescaling.cpp
         TEST_NAME "imageScalingTest"
-        LINK_LIBRARIES Qt6::Test Qt6::Gui
+        LINK_LIBRARIES Qt${OKULAIR_QT_MAJOR}::Test Qt${OKULAIR_QT_MAJOR}::Gui
     )
 endif()
 

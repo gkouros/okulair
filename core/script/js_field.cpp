@@ -10,6 +10,9 @@
 #include <QDebug>
 #include <QHash>
 #include <QJSEngine>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QQmlEngine>
+#endif
 #include <QTimer>
 
 #include "../debug_p.h"
@@ -421,7 +424,11 @@ QJSValue JSField::wrapField(QJSEngine *engine, FormField *field, Page *page, con
 {
     // ### cache unique wrapper
     QJSValue f = engine->newQObject(new JSField(field, fieldCache, engine));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QJSEngine::setObjectOwnership(f.toQObject(), QJSEngine::CppOwnership);
+#else
+    QQmlEngine::setObjectOwnership(f.toQObject(), QQmlEngine::CppOwnership);
+#endif
     f.setProperty(QStringLiteral("page"), page->number());
     fieldCache->insertForm(field, page);
     return f;

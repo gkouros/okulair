@@ -13,7 +13,12 @@
 
 // #include "synctex/synctex_parser.h"
 
+#include <QtGlobal>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <poppler-qt6.h>
+#else
+#include <poppler-qt5.h>
+#endif
 #include <poppler-version.h>
 
 #include <QBitArray>

@@ -8,7 +8,9 @@
 
 #include <KColorButton>
 #include <KLineEdit>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <KLocalization>
+#endif
 #include <KLocalizedString>
 
 #include <QDialogButtonBox>
@@ -61,7 +63,11 @@ EditDrawingToolDialog::EditDrawingToolDialog(const QDomElement &initialState, QW
     m_penWidth = new QSpinBox(widget);
     m_penWidth->setObjectName(QStringLiteral("penWidth"));
     m_penWidth->setRange(0, 50);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KLocalization::setupSpinBoxFormatString(m_penWidth, ki18nc("@label:spinbox Suffix for the pen width, e.g. '10 px'", "%v px"));
+#else
+    m_penWidth->setSuffix(i18nc("@label:spinbox pen width unit", " px"));
+#endif
     tmplabel->setBuddy(m_penWidth);
     widgetLayout->addWidget(m_penWidth, 2, 1);
 
@@ -71,7 +77,11 @@ EditDrawingToolDialog::EditDrawingToolDialog(const QDomElement &initialState, QW
     m_opacity = new QSpinBox(widget);
     m_opacity->setObjectName(QStringLiteral("opacity"));
     m_opacity->setRange(0, 100);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KLocalization::setupSpinBoxFormatString(m_opacity, ki18nc("@label:spinbox Suffix for the opacity level, e.g. '80%'", "%v%"));
+#else
+    m_opacity->setSuffix(i18nc("@label:spinbox percentage suffix", "%"));
+#endif
     tmplabel->setBuddy(m_opacity);
     widgetLayout->addWidget(m_opacity, 3, 1);
 

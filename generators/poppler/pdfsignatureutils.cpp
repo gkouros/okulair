@@ -75,6 +75,7 @@ static Okular::CertificateInfo::KeyLocation fromPoppler(Poppler::CertificateInfo
     return Okular::CertificateInfo::KeyLocation::Unknown;
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 static Okular::CertificateInfo::CertificateType fromPoppler(Poppler::CertificateInfo::CertificateType type)
 {
     switch (type) {
@@ -86,6 +87,7 @@ static Okular::CertificateInfo::CertificateType fromPoppler(Poppler::Certificate
     // fallback, it's probably X.509
     return Okular::CertificateInfo::CertificateType::X509;
 }
+#endif
 
 #if POPPLER_VERSION_MACRO >= QT_VERSION_CHECK(26, 9, 50)
 
@@ -165,9 +167,10 @@ Okular::CertificateInfo fromPoppler(const Poppler::CertificateInfo &pInfo)
     if (Poppler::activeCryptoSignBackend() == Poppler::CryptoSignBackend::GPG) {
         oInfo.setBackend(Okular::CertificateInfo::Backend::Gpg);
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     oInfo.setQualified(pInfo.isQualified());
-
     oInfo.setCertificateType(fromPoppler(pInfo.certificateType()));
+#endif
     return oInfo;
 }
 
@@ -188,8 +191,10 @@ Okular::SignatureInfo::CertificateStatus fromPoppler(Poppler::SignatureValidatio
         return Okular::SignatureInfo::CertificateGenericError;
     case Poppler::SignatureValidationInfo::CertificateNotVerified:
         return Okular::SignatureInfo::CertificateNotVerified;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case Poppler::SignatureValidationInfo::CertificateVerificationInProgress:
         return Okular::SignatureInfo::CertificateVerificationInProgress;
+#endif
     default:
         return Okular::SignatureInfo::CertificateStatusUnknown;
     }
@@ -264,7 +269,9 @@ QList<Okular::CertificateInfo> PopplerCertificateStore::signingCertificates(QWid
     *userCancelled = false;
     auto callback = [parent, userCancelled](const char *element) -> char * {
         QPointer<KPasswordDialog> dialog = new KPasswordDialog(parent);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         dialog->setRevealPasswordMode(KPassword::RevealMode::OnlyNew);
+#endif
         dialog->setPrompt(i18nc("%1 is the thing to open (hardware or software token, certificate DB,...)", "Enter password to open: %1", QString::fromUtf8(element)));
         if (!dialog->exec()) {
             *userCancelled = true;
@@ -282,7 +289,7 @@ QList<Okular::CertificateInfo> PopplerCertificateStore::signingCertificates(QWid
     auto ref = SignatureSettings::ref();
     auto lifeTime = ref->setAlternative(callback);
 
-    const QList<Poppler::CertificateInfo> certs = Poppler::getAvailableSigningCertificates();
+    const auto certs = Poppler::getAvailableSigningCertificates();
     QList<Okular::CertificateInfo> vReturnCerts;
     for (const auto &cert : certs) {
         vReturnCerts.append(fromPoppler(cert));
@@ -304,7 +311,9 @@ std::shared_ptr<SignatureSettings> SignatureSettings::ref()
 
 static auto PDFGeneratorNSSPasswordCallback = [](const char *element) -> char * {
     QPointer<KPasswordDialog> dialog = new KPasswordDialog(nullptr);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     dialog->setRevealPasswordMode(KPassword::RevealMode::OnlyNew);
+#endif
     dialog->setPrompt(i18nc("%1 is the thing to open (hardware or software token, certificate DB,...)", "Enter password to open: %1", QString::fromUtf8(element)));
     if (!dialog->exec()) {
         delete dialog;

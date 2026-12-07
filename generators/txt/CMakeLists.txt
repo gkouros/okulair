@@ -12,7 +12,7 @@ set(okularGenerator_txt_SRCS
 
 okular_add_generator(okularGenerator_txt ${okularGenerator_txt_SRCS})
 
-target_link_libraries(okularGenerator_txt okularcore Qt6::Core KF6::I18n)
+target_link_libraries(okularGenerator_txt okularcore Qt${OKULAIR_QT_MAJOR}::Core KF${OKULAIR_QT_MAJOR}::I18n)
 
 ########### install files ###############
 if (BUILD_DESKTOP)

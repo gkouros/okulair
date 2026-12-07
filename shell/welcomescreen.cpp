@@ -52,7 +52,11 @@ public:
             if (event->type() == QEvent::MouseButtonPress) {
                 if (static_cast<QMouseEvent *>(event)->button() == Qt::MouseButton::RightButton) {
                     willOpenMenu = true;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
                     menuPosition = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
+#else
+                    menuPosition = static_cast<QMouseEvent *>(event)->globalPos();
+#endif
                 }
             }
 

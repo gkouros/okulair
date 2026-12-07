@@ -60,6 +60,7 @@ Q_SIGNALS:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 private:
+    bool m_paletteRenderPending = false;
     struct Request {
         QString id, question, kind, workspace, annotation, highlightedText, account;
         Connection provider;
@@ -188,7 +189,7 @@ private:
     QPushButton *m_clearChat;
     QPushButton *m_clearHighlights;
     QPushButton *m_clearUserHighlights;
-    QTimer *m_streamTimer;
+    QTimer *m_streamTimer = nullptr;
     QString m_renderedPartial;
     int m_streamPosition = -1;
     int m_streamStart = -1;
@@ -216,7 +217,7 @@ private:
     QLineEdit *m_model;
     QLineEdit *m_key;
     QPushButton *m_resetSharing;
-    QTextBrowser *m_history;
+    QTextBrowser *m_history = nullptr;
     QPlainTextEdit *m_question;
     QPushButton *m_send;
     QPushButton *m_summary;

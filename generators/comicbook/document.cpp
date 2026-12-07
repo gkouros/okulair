@@ -200,7 +200,12 @@ void Document::pages(QList<Okular::Page *> *pagesVector)
 
     int count = 0;
     pagesVector->clear();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector->resize(mEntries.size());
+#else
+    while (pagesVector->size() < mEntries.size()) pagesVector->append(nullptr);
+    while (pagesVector->size() > mEntries.size()) pagesVector->removeLast();
+#endif
     QImageReader reader;
     reader.setAutoTransform(true);
     for (const QString &file : std::as_const(mEntries)) {
@@ -229,7 +234,12 @@ void Document::pages(QList<Okular::Page *> *pagesVector)
             }
         }
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector->resize(count);
+#else
+    while (pagesVector->size() < count) pagesVector->append(nullptr);
+    while (pagesVector->size() > count) pagesVector->removeLast();
+#endif
 }
 
 QStringList Document::pageTitles() const

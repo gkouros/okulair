@@ -627,4 +627,7 @@ enum SigningResult {
 OKULARCORE_EXPORT QString errorString(SigningResult result, const QVariant &additionalMessage);
 }
 
+Q_DECLARE_METATYPE(Okular::CertificateInfo)
+Q_DECLARE_METATYPE(Okular::CertificateInfo::SMimeSignatureType)
+
 #endif

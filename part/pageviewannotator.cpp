@@ -1101,7 +1101,11 @@ QRect PageViewAnnotator::routeMouseEvent(QMouseEvent *e, PageViewItem *item)
     // Constrain angle if action checked XOR shift button pressed.
     modifiers.constrainRatioAndAngle = (bool(constrainRatioAndAngleActive()) != bool(e->modifiers() & Qt::ShiftModifier));
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     return performRouteMouseOrTabletEvent(eventType, button, modifiers, e->position(), item);
+#else
+    return performRouteMouseOrTabletEvent(eventType, button, modifiers, e->localPos(), item);
+#endif
 }
 
 QRect PageViewAnnotator::routeTabletEvent(QTabletEvent *e, PageViewItem *item, const QPoint localOriginInGlobal)
@@ -1123,7 +1127,11 @@ QRect PageViewAnnotator::routeTabletEvent(QTabletEvent *e, PageViewItem *item, c
     // Constrain angle if action checked XOR shift button pressed.
     modifiers.constrainRatioAndAngle = (bool(constrainRatioAndAngleActive()) != bool(e->modifiers() & Qt::ShiftModifier));
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const QPointF globalPosF = e->globalPosition();
+#else
+    const QPointF globalPosF = e->globalPosF();
+#endif
     const QPointF localPosF = globalPosF - localOriginInGlobal;
     return performRouteMouseOrTabletEvent(eventType, button, modifiers, localPosF, item);
 }

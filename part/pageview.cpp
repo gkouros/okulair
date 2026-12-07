@@ -114,6 +114,14 @@ static_assert(static_cast<int>(Okular::Generator::PageLayout::SinglePage) == Oku
 static_assert(static_cast<int>(Okular::Generator::PageLayout::TwoPageLeft) == Okular::Settings::EnumViewMode::Facing);
 static_assert(static_cast<int>(Okular::Generator::PageLayout::TwoPageRight) == Okular::Settings::EnumViewMode::FacingFirstCentered);
 
+static QPointF mouseGlobalPosition(const QMouseEvent *event)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return event->globalPosition();
+#else
+    return event->screenPos();
+#endif
+}
 static const int pageflags = PagePainter::Accessibility | PagePainter::EnhanceLinks | PagePainter::EnhanceImages | PagePainter::Highlights | PagePainter::TextSelection | PagePainter::Annotations;
 
 static const std::array<float, 16> kZoomValues {0.12, 0.25, 0.33, 0.50, 0.66, 0.75, 1.00, 1.25, 1.50, 2.00, 4.00, 8.00, 16.00, 25.00, 50.00, 100.00};
@@ -731,7 +739,11 @@ void PageView::setupBaseActions(KActionCollection *ac)
     ac->addAction(QStringLiteral("zoom_to"), d->aZoom);
     d->aZoom->setEditable(true);
     d->aZoom->setMaxComboViewCount(kZoomValues.size() + 3);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     connect(d->aZoom, &KSelectAction::actionTriggered, this, &PageView::slotZoom);
+#else
+    connect(d->aZoom, QOverload<QAction *>::of(&KSelectAction::triggered), this, &PageView::slotZoom);
+#endif
     updateZoomText();
 
     d->aZoomIn = KStandardAction::zoomIn(this, SLOT(slotZoomIn()), ac);
@@ -2472,7 +2484,11 @@ void PageView::tabletEvent(QTabletEvent *e)
         // accept the event, otherwise it comes back as a mouse event
         e->accept();
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         const QPointF eventPos = contentAreaPoint(e->position());
+#else
+        const QPointF eventPos = contentAreaPoint(e->posF());
+#endif
         PageViewItem *pageItem = pickItemOnPoint(eventPos.x(), eventPos.y());
         const QPoint localOriginInGlobal = mapToGlobal(QPoint(0, 0));
 
@@ -2505,7 +2521,7 @@ void PageView::continuousZoomEnd()
 
 void PageView::mouseMoveEvent(QMouseEvent *e)
 {
-    d->previousMouseMovePos = e->globalPosition();
+    d->previousMouseMovePos = mouseGlobalPosition(e);
 
     // don't perform any mouse action when no document is shown
     if (d->items.isEmpty()) {
@@ -2516,8 +2532,8 @@ void PageView::mouseMoveEvent(QMouseEvent *e)
     if (e->buttons() & Qt::MiddleButton) {
         hideLinkPreview();
 
-        int deltaY = d->mouseMidLastY - e->globalPosition().y();
-        d->mouseMidLastY = e->globalPosition().y();
+        int deltaY = d->mouseMidLastY - mouseGlobalPosition(e).y();
+        d->mouseMidLastY = mouseGlobalPosition(e).y();
 
         const float upperZoomLimit = d->document->supportsTiles() ? 99.99 : 3.99;
 
@@ -2527,7 +2543,7 @@ void PageView::mouseMoveEvent(QMouseEvent *e)
             wrapEdges.setFlag(Qt::TopEdge, d->zoomFactor < upperZoomLimit);
             wrapEdges.setFlag(Qt::BottomEdge, d->zoomFactor > 0.101);
 
-            deltaY += CursorWrapHelper::wrapCursor(e->globalPosition().toPoint(), wrapEdges).y();
+            deltaY += CursorWrapHelper::wrapCursor(mouseGlobalPosition(e).toPoint(), wrapEdges).y();
         }
 
         // update zoom level, perform zoom and redraw
@@ -2585,7 +2601,7 @@ void PageView::mouseMoveEvent(QMouseEvent *e)
             }
         } else if (rightButton && !d->mousePressPos.isNull() && d->aMouseSelect) {
             // if mouse moves 5 px away from the press point, switch to 'selection'
-            qreal deltaX = d->mousePressPos.x() - e->globalPosition().x(), deltaY = d->mousePressPos.y() - e->globalPosition().y();
+            qreal deltaX = d->mousePressPos.x() - mouseGlobalPosition(e).x(), deltaY = d->mousePressPos.y() - mouseGlobalPosition(e).y();
             if (deltaX > 5 || deltaX < -5 || deltaY > 5 || deltaY < -5) {
                 d->aPrevAction = d->aMouseNormal;
                 d->aMouseSelect->trigger();
@@ -2656,7 +2672,7 @@ void PageView::mousePressEvent(QMouseEvent *e)
 
     // if pressing mid mouse button while not doing other things, begin 'continuous zoom' mode
     if (e->button() == Qt::MiddleButton) {
-        d->mouseMidLastY = e->globalPosition().y();
+        d->mouseMidLastY = mouseGlobalPosition(e).y();
         setCursor(Qt::SizeVerCursor);
         CursorWrapHelper::startDrag();
         return;
@@ -2683,7 +2699,7 @@ void PageView::mousePressEvent(QMouseEvent *e)
     }
 
     // update press / 'start drag' mouse position
-    d->mousePressPos = e->globalPosition();
+    d->mousePressPos = mouseGlobalPosition(e);
     CursorWrapHelper::startDrag();
 
     // handle mode dependent mouse press actions
@@ -2821,7 +2837,7 @@ void PageView::mousePressEvent(QMouseEvent *e)
                 copyToClipboard->setText(i18n("Copy forbidden by DRM"));
             }
 
-            const QAction *choice = menu.exec(e->globalPosition().toPoint());
+            const QAction *choice = menu.exec(mouseGlobalPosition(e).toPoint());
             if (choice == copyToClipboard) {
                 copyTextSelection(TextCopyMode::AsProvided);
             }
@@ -2891,7 +2907,7 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
     if (d->items.isEmpty()) {
         // ..except for right Clicks (emitted even it viewport is empty)
         if (e->button() == Qt::RightButton) {
-            Q_EMIT rightClick(nullptr, e->globalPosition().toPoint());
+            Q_EMIT rightClick(nullptr, mouseGlobalPosition(e).toPoint());
         }
         return;
     }
@@ -2923,11 +2939,15 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
         }
 
         PageViewItem *pageItem = pickItemOnPoint(eventPos.x(), eventPos.y());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         const QPointF pressPos = contentAreaPoint(mapFromGlobal(d->mousePressPos));
+#else
+        const QPointF pressPos = contentAreaPoint(mapFromGlobal(d->mousePressPos.toPoint()));
+#endif
         const PageViewItem *pageItemPressPos = pickItemOnPoint(pressPos.x(), pressPos.y());
 
         // if the mouse has not moved since the press, that's a -click-
-        if (leftButton && pageItem && pageItem == pageItemPressPos && ((d->mousePressPos - e->globalPosition()).manhattanLength() < QApplication::startDragDistance())) {
+        if (leftButton && pageItem && pageItem == pageItemPressPos && ((d->mousePressPos - mouseGlobalPosition(e)).manhattanLength() < QApplication::startDragDistance())) {
             if (!mouseReleaseOverLink(d->mouseOverLinkObject) && (e->modifiers() == Qt::ShiftModifier)) {
                 const double nX = pageItem->absToPageX(eventPos.x());
                 const double nY = pageItem->absToPageY(eventPos.y());
@@ -2958,7 +2978,7 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
                 }
             }
         } else if (rightButton && !d->mouseAnnotation->isModified()) {
-            if (pageItem && pageItem == pageItemPressPos && ((d->mousePressPos - e->globalPosition()).manhattanLength() < QApplication::startDragDistance())) {
+            if (pageItem && pageItem == pageItemPressPos && ((d->mousePressPos - mouseGlobalPosition(e)).manhattanLength() < QApplication::startDragDistance())) {
                 QMenu *menu = createProcessLinkMenu(pageItem, eventPos);
 
                 const QRect &itemRect = pageItem->uncroppedGeometry();
@@ -2971,7 +2991,7 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
 
                 if (menu) {
                     addFigureActions(menu);
-                    menu->exec(e->globalPosition().toPoint());
+                    menu->exec(mouseGlobalPosition(e).toPoint());
                     menu->deleteLater();
                 } else {
                     // a link can move us to another page or even to another document, there's no point in trying to
@@ -2982,13 +3002,13 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
                     } else {
                         // right click (if not within 5 px of the press point, the mode
                         // had been already changed to 'Selection' instead of 'Normal')
-                        Q_EMIT rightClick(pageItem->page(), e->globalPosition().toPoint());
+                        Q_EMIT rightClick(pageItem->page(), mouseGlobalPosition(e).toPoint());
                     }
                 }
             } else {
                 // right click (if not within 5 px of the press point, the mode
                 // had been already changed to 'Selection' instead of 'Normal')
-                Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, e->globalPosition().toPoint());
+                Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, mouseGlobalPosition(e).toPoint());
             }
         }
     } break;
@@ -3100,12 +3120,12 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
                 QMenu *menu = nullptr;
                 AnnotationPopup annotPopup(d->document, AnnotationPopup::MultiAnnotationMode, this);
                 if (addAnnotationActionsForPoint(annotPopup, pageItem, eventPos, &menu)) {
-                    menu->exec(e->globalPosition().toPoint());
+                    menu->exec(mouseGlobalPosition(e).toPoint());
                     menu->deleteLater();
                     break;
                 }
             }
-            Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, e->globalPosition().toPoint());
+            Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, mouseGlobalPosition(e).toPoint());
             break;
         }
 
@@ -3195,7 +3215,7 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
         menu.addAction(new OKMenuTitle(&menu, i18n("Image (%1 × %2 pixels)", selectionRect.width(), selectionRect.height())));
         imageToClipboard = menu.addAction(QIcon::fromTheme(QStringLiteral("image-x-generic")), i18n("Copy to Clipboard"));
         imageToFile = menu.addAction(QIcon::fromTheme(QStringLiteral("document-save")), i18n("Save to File…"));
-        const QAction *choice = menu.exec(e->globalPosition().toPoint());
+        const QAction *choice = menu.exec(mouseGlobalPosition(e).toPoint());
         // check if the user really selected an action
         if (choice) {
             // IMAGE operation chosen
@@ -3283,12 +3303,12 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
                 QMenu *menu = nullptr;
                 AnnotationPopup annotPopup(d->document, AnnotationPopup::MultiAnnotationMode, this);
                 if (addAnnotationActionsForPoint(annotPopup, pageItem, eventPos, &menu)) {
-                    menu->exec(e->globalPosition().toPoint());
+                    menu->exec(mouseGlobalPosition(e).toPoint());
                     menu->deleteLater();
                     break;
                 }
             }
-            Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, e->globalPosition().toPoint());
+            Q_EMIT rightClick(pageItem ? pageItem->page() : nullptr, mouseGlobalPosition(e).toPoint());
             break;
         }
 
@@ -3433,7 +3453,7 @@ void PageView::mouseReleaseEvent(QMouseEvent *e)
                 if (menu) {
                     menu->setObjectName(QStringLiteral("PopupMenu"));
 
-                    const QAction *choice = menu->exec(e->globalPosition().toPoint());
+                    const QAction *choice = menu->exec(mouseGlobalPosition(e).toPoint());
                     // check if the user really selected an action
                     if (choice) {
                         if (choice == textToClipboard) {
@@ -3794,7 +3814,7 @@ std::vector<std::unique_ptr<Okular::RegularAreaRect>> PageView::textSelections(c
     firstpage = -1;
     std::vector<std::unique_ptr<Okular::RegularAreaRect>> ret;
     QSet<int> affectedItemsSet;
-    QRect selectionRect = QRect::span(start, end);
+    QRect selectionRect = QRect(start, end).normalized();
     for (const PageViewItem *item : std::as_const(d->items)) {
         if (item->isVisible() && selectionRect.intersects(item->croppedGeometry())) {
             affectedItemsSet.insert(item->pageNumber());
@@ -4348,9 +4368,8 @@ void PageView::updateZoom(ZoomMode newZoomMode)
         const float zoomFactorFitWidth = zoomFactorFitMode(ZoomFitWidth);
         const float zoomFactorFitPage = zoomFactorFitMode(ZoomFitPage);
 
-        QList<float> zoomValue(kZoomValues.size());
-
-        std::copy(kZoomValues.begin(), kZoomValues.end(), zoomValue.begin());
+        QList<float> zoomValue;
+        for (const float value : kZoomValues) zoomValue.append(value);
         zoomValue.append(zoomFactorFitWidth);
         zoomValue.append(zoomFactorFitPage);
         std::sort(zoomValue.begin(), zoomValue.end());

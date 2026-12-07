@@ -10,8 +10,13 @@
 
 #include <QtGlobal>
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <KParts/NavigationExtension>
 using NavigationExtension = KParts::NavigationExtension;
+#else
+#include <KParts/BrowserExtension>
+using NavigationExtension = KParts::BrowserExtension;
+#endif
 
 namespace Okular
 {

@@ -6,9 +6,12 @@
 
 #include "dlggeneral.h"
 
+#include <QtGlobal>
 #include <KAuthorized>
 #include <KColorButton>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <KLocalization>
+#endif
 #include <KLocalizedString>
 
 #include <QCheckBox>
@@ -280,7 +283,11 @@ DlgGeneral::DlgGeneral(QWidget *parent, Okular::EmbedMode embedMode)
     pageUpDownOverlap->setMinimum(0);
     pageUpDownOverlap->setMaximum(50);
     pageUpDownOverlap->setSingleStep(5);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KLocalization::setupSpinBoxFormatString(pageUpDownOverlap, ki18nc("@item:spinbox Config dialog, general page, page overlap factor", "%v%"));
+#else
+    pageUpDownOverlap->setSuffix(i18nc("@item:spinbox Config dialog, percentage suffix", "%"));
+#endif
     pageUpDownOverlap->setToolTip(i18nc("@info:tooltip Config dialog, general page", "Defines how much of the current viewing area will still be visible when pressing the Page Up/Down keys."));
     pageUpDownOverlap->setObjectName(QStringLiteral("kcfg_ScrollOverlap"));
     layout->addRow(i18nc("@label:spinbox Config dialog, general page", "Page Up/Down overlap:"), pageUpDownOverlap);
@@ -297,8 +304,12 @@ DlgGeneral::DlgGeneral(QWidget *parent, Okular::EmbedMode embedMode)
     // Combobox: prefer file name or full path in titlebar
     QHBoxLayout *zoomLayout = new QHBoxLayout();
     QSpinBox *customZoom = new QSpinBox(this);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KLocalization::setupSpinBoxFormatString(customZoom, ki18nc("@item:inlistbox Config dialog, general page, custom zoom factor", "%v%"));
-    customZoom->setObjectName("kcfg_CustomZoomFactor");
+#else
+    customZoom->setSuffix(i18nc("@item:spinbox Config dialog, percentage suffix", "%"));
+#endif
+    customZoom->setObjectName(QStringLiteral("kcfg_CustomZoomFactor"));
     customZoom->setVisible(false);
     QComboBox *defaultZoom = new QComboBox(this);
     defaultZoom->addItem(i18nc("@item:inlistbox Config dialog, general page, default zoom", "100%"));
@@ -311,7 +322,7 @@ DlgGeneral::DlgGeneral(QWidget *parent, Okular::EmbedMode embedMode)
     zoomLayout->addWidget(defaultZoom);
     zoomLayout->addWidget(customZoom);
     layout->addRow(i18nc("label:listbox Config dialog, general page, default zoom", "Default zoom:"), zoomLayout);
-    connect(defaultZoom, &QComboBox::currentIndexChanged, this, [=](int index) {
+    connect(defaultZoom, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](int index) {
         bool enabled = index == 4;
         customZoom->setVisible(enabled);
     });

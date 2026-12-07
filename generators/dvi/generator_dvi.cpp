@@ -336,7 +336,7 @@ const Okular::DocumentSynopsis *DviGenerator::generateDocumentSynopsis()
             m_docSynopsis->addChild(Okular::DocumentSynopsis::Element {domel});
         } else {
             stack.top().addChild(Okular::DocumentSynopsis::Element {domel});
-            stack.pop();
+            stack.removeLast();
         }
         for (int i = 0; i < (*it).noOfChildren; ++i) {
             stack.push(domel);
@@ -427,7 +427,12 @@ void DviGenerator::loadPages(QList<Okular::Page *> &pagesVector)
     QSize pageRequiredSize;
 
     int numofpages = m_dviRenderer->dviFile->total_pages;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector.resize(numofpages);
+#else
+    while (pagesVector.size() < numofpages) pagesVector.append(nullptr);
+    while (pagesVector.size() > numofpages) pagesVector.removeLast();
+#endif
 
     m_linkGenerated.fill(false, numofpages);
 
@@ -456,7 +461,7 @@ void DviGenerator::loadPages(QList<Okular::Page *> &pagesVector)
 
     // filling the pages with the source references rects
     const QList<DVI_SourceFileAnchor> &sourceAnchors = m_dviRenderer->sourceAnchors();
-    QList<QList<Okular::SourceRefObjectRect *>> refRects(numofpages);
+    QVector<QList<Okular::SourceRefObjectRect *>> refRects(numofpages);
     for (const DVI_SourceFileAnchor &sfa : sourceAnchors) {
         if (sfa.page < 1 || (int)sfa.page > numofpages) {
             continue;

@@ -9,6 +9,7 @@
 
 #include "okularcore_export.h"
 #include <QString>
+#include <memory>
 class QWindow;
 
 namespace Okular

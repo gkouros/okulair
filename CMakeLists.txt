@@ -8,8 +8,19 @@ set (RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE
 
 project(okular VERSION ${RELEASE_SERVICE_VERSION})
 
-set(QT_REQUIRED_VERSION "6.8.0") # Remember to update the QT_DEPRECATED_WARNINGS_SINCE below
-set(KF_REQUIRED_VERSION "6.13.0") # Remember to update the KF_DEPRECATED_WARNINGS_SINCE below
+set(OKULAIR_QT_MAJOR "6" CACHE STRING "Qt and KDE Frameworks major version (5 is experimental)")
+set_property(CACHE OKULAIR_QT_MAJOR PROPERTY STRINGS 5 6)
+if(OKULAIR_QT_MAJOR STREQUAL "5")
+    set(QT_REQUIRED_VERSION "5.15.0")
+    set(KF_REQUIRED_VERSION "5.115.0")
+    set(OKULAIR_POPPLER_VERSION "24.02.0")
+elseif(OKULAIR_QT_MAJOR STREQUAL "6")
+    set(QT_REQUIRED_VERSION "6.8.0")
+    set(KF_REQUIRED_VERSION "6.13.0")
+    set(OKULAIR_POPPLER_VERSION "25.03.0")
+else()
+    message(FATAL_ERROR "OKULAIR_QT_MAJOR must be 5 or 6")
+endif()
 
 set(OKULAR_UI "" CACHE STRING "Which Okular user interface to build. Possible values: desktop, mobile, both. Default: desktop (except on Android, where it is 'mobile')")
 
@@ -31,10 +42,12 @@ include(ECMAddTests)
 include(ECMAddAppIcon)
 include(CMakePackageConfigHelpers)
 include(ECMSetupQtPluginMacroNames)
-include(ECMAddAndroidApk)
+if(ANDROID)
+    include(ECMAddAndroidApk)
+endif()
 
 if (ANDROID AND (FORCE_NOT_REQUIRED_DEPENDENCIES STREQUAL ""))
-    set(FORCE_NOT_REQUIRED_DEPENDENCIES "KF6Wallet;KF6DocTools;Qt6Qml;TIFF;LibSpectre;KExiv2Qt6;DjVuLibre;EPub;Discount;")
+    set(FORCE_NOT_REQUIRED_DEPENDENCIES "KF${OKULAIR_QT_MAJOR}Wallet;KF${OKULAIR_QT_MAJOR}DocTools;Qt${OKULAIR_QT_MAJOR}Qml;TIFF;LibSpectre;KExiv2Qt${OKULAIR_QT_MAJOR};DjVuLibre;EPub;Discount;")
 endif()
 
 function(set_okular_optional_package_properties _name _props)
@@ -100,9 +113,9 @@ ecm_setup_version(${PROJECT_VERSION}
                   VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/core/version.h"
                   PACKAGE_VERSION_FILE "${CMAKE_CURRENT_BINARY_DIR}/Okular6ConfigVersion.cmake")
 
-find_package(Qt6 ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Core Test Widgets PrintSupport Svg Xml)
+find_package(Qt${OKULAIR_QT_MAJOR} ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Core Test Widgets PrintSupport Svg Xml)
 
-find_package(KF6 ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS
+find_package(KF${OKULAIR_QT_MAJOR} ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS
     Archive
     Bookmarks
     Completion
@@ -119,24 +132,24 @@ find_package(KF6 ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS
 )
 
 if (NOT WIN32 AND NOT HAIKU)
-    find_package(KF6Wallet ${KF_REQUIRED_VERSION})
-    set_okular_optional_package_properties(KF6Wallet PROPERTIES
+    find_package(KF${OKULAIR_QT_MAJOR}Wallet ${KF_REQUIRED_VERSION})
+    set_okular_optional_package_properties(KF${OKULAIR_QT_MAJOR}Wallet PROPERTIES
     PURPOSE "Required for document storing passwords in secure wallets.")
 endif()
-if(KF6Wallet_FOUND)
+if(KF${OKULAIR_QT_MAJOR}Wallet_FOUND)
     set(HAVE_KWALLET 1)
 else()
     set(HAVE_KWALLET 0)
 endif()
 
-find_package(KF6DocTools ${KF_REQUIRED_VERSION})
-set_okular_optional_package_properties(KF6DocTools PROPERTIES
+find_package(KF${OKULAIR_QT_MAJOR}DocTools ${KF_REQUIRED_VERSION})
+set_okular_optional_package_properties(KF${OKULAIR_QT_MAJOR}DocTools PROPERTIES
     PURPOSE "Required for compiling and installing the user documentation.")
 
-find_package(Qt6Qml)
-set_okular_optional_package_properties(Qt6Qml PROPERTIES
+find_package(Qt${OKULAIR_QT_MAJOR}Qml)
+set_okular_optional_package_properties(Qt${OKULAIR_QT_MAJOR}Qml PROPERTIES
     PURPOSE "Required for supporting JavaScript in PDF documents")
-if(TARGET Qt6::Qml)
+if(TARGET Qt${OKULAIR_QT_MAJOR}::Qml)
     set(HAVE_JS 1)
 else()
     set(HAVE_JS 0)
@@ -146,7 +159,7 @@ if (BUILD_DESKTOP)
     # OkulAIr modification, 2026-11-17: optional experimental AI sidebar.
     option(OKULAIR_AI "Build the experimental OkulAIr AI assistant" ON)
     if (OKULAIR_AI)
-        find_package(Qt6 ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Network)
+        find_package(Qt${OKULAIR_QT_MAJOR} ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Network)
         find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
     endif()
     # shall we use DBus?
@@ -157,26 +170,30 @@ if (BUILD_DESKTOP)
     endif()
     option(USE_DBUS "Build components using DBus (used for interprocess communication, external open in same instance and various presentation related bits)" ${USE_DBUS_DEFAULT})
     if(USE_DBUS)
-        find_package(Qt6DBus REQUIRED)
+        find_package(Qt${OKULAIR_QT_MAJOR}DBus REQUIRED)
         set(HAVE_DBUS 1)
     endif()
 
-    find_package(KF6 ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS Parts ColorScheme IconThemes TextWidgets WidgetsAddons)
+    if(OKULAIR_QT_MAJOR STREQUAL "5")
+        find_package(KF5 ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS Parts IconThemes TextWidgets WidgetsAddons)
+    else()
+        find_package(KF6 ${KF_REQUIRED_VERSION} REQUIRED COMPONENTS Parts ColorScheme IconThemes TextWidgets WidgetsAddons)
+    endif()
 
-    find_package(KF6Purpose)
-    set_okular_optional_package_properties(KF6Purpose PROPERTIES
+    find_package(KF${OKULAIR_QT_MAJOR}Purpose)
+    set_okular_optional_package_properties(KF${OKULAIR_QT_MAJOR}Purpose PROPERTIES
         DESCRIPTION "A framework for services and actions integration"
         PURPOSE "Required for enabling the share menu.")
-    if (KF6Purpose_FOUND)
+    if (KF${OKULAIR_QT_MAJOR}Purpose_FOUND)
         set(HAVE_PURPOSE 1)
     else()
         set(HAVE_PURPOSE 0)
     endif()
 
-    find_package(Qt6TextToSpeech ${QT_REQUIRED_VERSION} CONFIG)
-    set_okular_optional_package_properties(Qt6TextToSpeech PROPERTIES
+    find_package(Qt${OKULAIR_QT_MAJOR}TextToSpeech ${QT_REQUIRED_VERSION} CONFIG)
+    set_okular_optional_package_properties(Qt${OKULAIR_QT_MAJOR}TextToSpeech PROPERTIES
         PURPOSE "Enables speech features.")
-    if (Qt6TextToSpeech_FOUND)
+    if (Qt${OKULAIR_QT_MAJOR}TextToSpeech_FOUND)
         set(HAVE_SPEECH 1)
     else()
         set(HAVE_SPEECH 0)
@@ -184,15 +201,15 @@ if (BUILD_DESKTOP)
 endif()
 
 if (BUILD_MOBILE)
-    find_package(Qt6 ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Qml Quick QuickControls2)
-    find_package(KF6Kirigami)
-    set_package_properties(KF6Kirigami PROPERTIES
+    find_package(Qt${OKULAIR_QT_MAJOR} ${QT_REQUIRED_VERSION} CONFIG REQUIRED COMPONENTS Qml Quick QuickControls2)
+    find_package(KF${OKULAIR_QT_MAJOR}Kirigami)
+    set_package_properties(KF${OKULAIR_QT_MAJOR}Kirigami PROPERTIES
         DESCRIPTION "A QtQuick based components set"
         PURPOSE "Required at runtime by the mobile app"
         TYPE RUNTIME
     )
-    find_package(KF6KirigamiAddons)
-    set_package_properties(KF6KirigamiAddons PROPERTIES
+    find_package(KF${OKULAIR_QT_MAJOR}KirigamiAddons)
+    set_package_properties(KF${OKULAIR_QT_MAJOR}KirigamiAddons PROPERTIES
         DESCRIPTION "A set of widgets for Kirigami along with  code to support them"
         PURPOSE "Required at runtime by the mobile app"
         TYPE RUNTIME
@@ -202,21 +219,21 @@ if (BUILD_MOBILE)
 endif()
 
 if(NOT WIN32 AND NOT ANDROID AND NOT APPLE AND NOT HAIKU)
-    if (Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
-        find_package(Qt6GuiPrivate ${QT_REQUIRED_VERSION} REQUIRED)
+    if (Qt${OKULAIR_QT_MAJOR}Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
+        find_package(Qt${OKULAIR_QT_MAJOR}GuiPrivate ${QT_REQUIRED_VERSION} REQUIRED)
     else()
-        find_package(Qt6Gui REQUIRED COMPONENTS Private)
+        find_package(Qt${OKULAIR_QT_MAJOR}Gui REQUIRED COMPONENTS Private)
     endif()
     set(HAVE_X11 TRUE)
 else()
     set(HAVE_X11 FALSE)
 endif()
 
-find_package(Qt6MultimediaWidgets ${QT_REQUIRED_VERSION} CONFIG)
-set_okular_optional_package_properties(Qt6::MultimediaWidgets PROPERTIES
+find_package(Qt${OKULAIR_QT_MAJOR}MultimediaWidgets ${QT_REQUIRED_VERSION} CONFIG)
+set_okular_optional_package_properties(Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets PROPERTIES
     PURPOSE "Required for documents with audio or video elements.")
 
-if (TARGET Qt6::MultimediaWidgets)
+if (TARGET Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets)
     set(HAVE_MULTIMEDIA 1)
 else()
     set(HAVE_MULTIMEDIA 0)
@@ -226,7 +243,7 @@ set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake/modules)
 
 find_package(ZLIB REQUIRED)
 
-find_package(Poppler "25.03.0" COMPONENTS Qt6)
+find_package(Poppler "${OKULAIR_POPPLER_VERSION}" COMPONENTS Qt${OKULAIR_QT_MAJOR})
 set_okular_optional_package_properties(Poppler PROPERTIES
         PURPOSE "Support for PDF files in okular.")
 
@@ -249,8 +266,8 @@ set_okular_optional_package_properties(LibSpectre PROPERTIES
         URL "https://libspectre.freedesktop.org"
         PURPOSE "Support for PS files in okular.")
 
-find_package(KExiv2Qt6 CONFIG)
-set_okular_optional_package_properties(KExiv2Qt6 PROPERTIES
+find_package(KExiv2Qt${OKULAIR_QT_MAJOR} CONFIG)
+set_okular_optional_package_properties(KExiv2Qt${OKULAIR_QT_MAJOR} PROPERTIES
         DESCRIPTION  "Wrapper around Exiv2 library"
         URL "https://commits.kde.org/libkexiv2"
         PURPOSE "Support for exif rotation in image files.")
@@ -307,7 +324,7 @@ if(BUILD_TESTING)
    add_subdirectory( autotests )
 endif()
 
-if(KF6DocTools_FOUND)
+if(KF${OKULAIR_QT_MAJOR}DocTools_FOUND)
     add_subdirectory(doc)
 endif()
 
@@ -436,31 +453,31 @@ target_link_libraries(okularcore
 PRIVATE
     ${OKULAR_IOKIT}
     ${SHLWAPI}
-    KF6::Archive
-    KF6::KIOCore
-    KF6::KIOWidgets
-    KF6::I18n
-    KF6::ThreadWeaver
-    KF6::Bookmarks
-    Qt6::Svg
+    KF${OKULAIR_QT_MAJOR}::Archive
+    KF${OKULAIR_QT_MAJOR}::KIOCore
+    KF${OKULAIR_QT_MAJOR}::KIOWidgets
+    KF${OKULAIR_QT_MAJOR}::I18n
+    KF${OKULAIR_QT_MAJOR}::ThreadWeaver
+    KF${OKULAIR_QT_MAJOR}::Bookmarks
+    Qt${OKULAIR_QT_MAJOR}::Svg
     ${MATH_LIB}
     ZLIB::ZLIB
 PUBLIC  # these are included from the installed headers
-    KF6::CoreAddons
-    KF6::XmlGui
-    KF6::ConfigGui
-    Qt6::PrintSupport
-    Qt6::Widgets
+    KF${OKULAIR_QT_MAJOR}::CoreAddons
+    KF${OKULAIR_QT_MAJOR}::XmlGui
+    KF${OKULAIR_QT_MAJOR}::ConfigGui
+    Qt${OKULAIR_QT_MAJOR}::PrintSupport
+    Qt${OKULAIR_QT_MAJOR}::Widgets
 )
-if (TARGET Qt6::MultimediaWidgets)
-    target_link_libraries(okularcore PRIVATE Qt6::MultimediaWidgets)
+if (TARGET Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets)
+    target_link_libraries(okularcore PRIVATE Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets)
 endif()
 
 
-if (KF6Wallet_FOUND)
-    target_link_libraries(okularcore PRIVATE KF6::Wallet)
+if (KF${OKULAIR_QT_MAJOR}Wallet_FOUND)
+    target_link_libraries(okularcore PRIVATE KF${OKULAIR_QT_MAJOR}::Wallet)
 endif()
-if (TARGET Qt6::Qml)
+if (TARGET Qt${OKULAIR_QT_MAJOR}::Qml)
     target_sources(okularcore PRIVATE
             core/script/executor_js.cpp
             core/script/js_app.cpp
@@ -476,7 +493,7 @@ if (TARGET Qt6::Qml)
             core/script/js_ocg.cpp
             core/script/js_global.cpp
     )
-    target_link_libraries(okularcore PRIVATE Qt6::Qml)
+    target_link_libraries(okularcore PRIVATE Qt${OKULAIR_QT_MAJOR}::Qml)
 endif()
 
 set_target_properties(okularcore PROPERTIES VERSION 5.0.0 SOVERSION 5 OUTPUT_NAME Okular6Core EXPORT_NAME Core)
@@ -567,7 +584,7 @@ if(BUILD_DESKTOP)
   )
   ki18n_wrap_ui(okularpart_SRCS part/selectcertificatedialog.ui)
 
-if (Qt6TextToSpeech_FOUND)
+if (Qt${OKULAIR_QT_MAJOR}TextToSpeech_FOUND)
    set(okularpart_SRCS ${okularpart_SRCS}
       part/tts.cpp)
 endif()
@@ -586,49 +603,59 @@ if (OKULAIR_AI)
         part/ai/requests.cpp
         part/ai/readingtools.cpp
     )
-    target_link_libraries(okularpart Qt6::Network OpenSSL::Crypto)
+    target_link_libraries(okularpart Qt${OKULAIR_QT_MAJOR}::Network OpenSSL::Crypto)
     target_compile_definitions(okularpart PRIVATE OKULAIR_AI_ENABLED)
 endif()
 generate_export_header(okularpart BASE_NAME okularpart)
 
 target_link_libraries(okularpart okularcore
     ${MATH_LIB}
-    Qt6::Svg
-    KF6::Archive
-    KF6::Bookmarks
-    KF6::I18n
-    KF6::IconThemes
-    KF6::KIOCore
-    KF6::KIOWidgets
-    KF6::Parts
-    KF6::WindowSystem
-    KF6::TextWidgets
-    KF6::ColorScheme
+    Qt${OKULAIR_QT_MAJOR}::Svg
+    KF${OKULAIR_QT_MAJOR}::Archive
+    KF${OKULAIR_QT_MAJOR}::Bookmarks
+    KF${OKULAIR_QT_MAJOR}::I18n
+    KF${OKULAIR_QT_MAJOR}::IconThemes
+    KF${OKULAIR_QT_MAJOR}::KIOCore
+    KF${OKULAIR_QT_MAJOR}::KIOWidgets
+    KF${OKULAIR_QT_MAJOR}::Parts
+    KF${OKULAIR_QT_MAJOR}::WindowSystem
+    KF${OKULAIR_QT_MAJOR}::TextWidgets
 )
-if (TARGET Qt6::DBus)
-    target_link_libraries(okularpart Qt6::DBus)
+if(OKULAIR_QT_MAJOR STREQUAL "6")
+    target_link_libraries(okularpart KF6::ColorScheme)
 endif()
-if (TARGET Qt6::MultimediaWidgets)
-    target_link_libraries(okularpart Qt6::MultimediaWidgets)
+if (TARGET Qt${OKULAIR_QT_MAJOR}::DBus)
+    target_link_libraries(okularpart Qt${OKULAIR_QT_MAJOR}::DBus)
+endif()
+if (TARGET Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets)
+    target_link_libraries(okularpart Qt${OKULAIR_QT_MAJOR}::MultimediaWidgets)
 endif()
 
-if(KF6Wallet_FOUND)
-    target_link_libraries(okularpart KF6::Wallet)
+if(KF${OKULAIR_QT_MAJOR}Wallet_FOUND)
+    target_link_libraries(okularpart KF${OKULAIR_QT_MAJOR}::Wallet)
 endif()
 
-if (KF6Purpose_FOUND)
-    target_link_libraries(okularpart KF6::PurposeWidgets)
+if (KF${OKULAIR_QT_MAJOR}Purpose_FOUND)
+    target_link_libraries(okularpart KF${OKULAIR_QT_MAJOR}::PurposeWidgets)
 endif()
 
 set_target_properties(okularpart PROPERTIES PREFIX "")
-set_target_properties(okularpart PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/kf6/parts)
+if(OKULAIR_QT_MAJOR STREQUAL "5")
+    set_target_properties(okularpart PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
+else()
+    set_target_properties(okularpart PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/kf6/parts)
+endif()
 
-if (Qt6TextToSpeech_FOUND)
-   target_link_libraries(okularpart Qt6::TextToSpeech)
+if (Qt${OKULAIR_QT_MAJOR}TextToSpeech_FOUND)
+   target_link_libraries(okularpart Qt${OKULAIR_QT_MAJOR}::TextToSpeech)
 endif()
 
 #instead install the part to this path so it can be found
-install(TARGETS okularpart DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/parts/ )
+if(OKULAIR_QT_MAJOR STREQUAL "5")
+    install(TARGETS okularpart DESTINATION ${KDE_INSTALL_PLUGINDIR})
+else()
+    install(TARGETS okularpart DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/parts/)
+endif()
 
 endif()# End of BUILD_DESKTOP if
 
@@ -638,7 +665,7 @@ endif()# End of BUILD_DESKTOP if
 install(FILES okular.categories  DESTINATION  ${KDE_INSTALL_LOGGINGCATEGORIESDIR})
 
 ki18n_install(po)
-if(KF6DocTools_FOUND)
+if(KF${OKULAIR_QT_MAJOR}DocTools_FOUND)
     kdoctools_install(po)
 endif()
 

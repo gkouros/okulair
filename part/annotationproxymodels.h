@@ -87,7 +87,7 @@ private Q_SLOTS:
     void doRebuildIndexes();
     void aboutToRebuild();
     void rebuild();
-    void sourceDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles);
+    void sourceDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QVector<int> &roles);
 
 private:
     bool mGroupByPage;
@@ -140,7 +140,7 @@ private Q_SLOTS:
     void doRebuildIndexes();
     void aboutToRebuild();
     void rebuild();
-    void sourceDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles);
+    void sourceDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QVector<int> &roles);
 
 private:
     class Private;

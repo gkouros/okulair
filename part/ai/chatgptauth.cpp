@@ -23,10 +23,23 @@
 #include <openssl/ecdsa.h>
 #include <openssl/evp.h>
 #include <openssl/param_build.h>
+#include <cmath>
 
 using namespace OkulAIr;
 namespace
 {
+qint64 jsonInteger(const QJsonValue &value)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return value.toInteger();
+#else
+    if (!value.isDouble()) return 0;
+    const double number = value.toDouble();
+    // The upper bound is exclusive: 2^63 cannot be represented by qint64.
+    if (!std::isfinite(number) || std::trunc(number) != number || number < -0x1p63 || number >= 0x1p63) return 0;
+    return static_cast<qint64>(number);
+#endif
+}
 QString randomValue()
 {
     quint32 values[8];
@@ -115,9 +128,9 @@ QJsonObject ChatGPTAuth::verifyIdToken(const QString &jwt, const QJsonObject &jw
     const auto audience = claims.value(QStringLiteral("aud"));
     const bool audienceMatches = audience == client || (audience.isArray() && audience.toArray().contains(client));
     if (claims.value(QStringLiteral("iss")) != QLatin1String("https://auth.openai.com") || !audienceMatches || claims.value(QStringLiteral("sub")).toString().isEmpty()
-        || claims.value(QStringLiteral("exp")).toInteger() < now - 5 || !claims.contains(QStringLiteral("iat")) || claims.value(QStringLiteral("iat")).toInteger() > now + 5
+        || jsonInteger(claims.value(QStringLiteral("exp"))) < now - 5 || !claims.contains(QStringLiteral("iat")) || jsonInteger(claims.value(QStringLiteral("iat"))) > now + 5
         || (!nonce.isEmpty() && claims.value(QStringLiteral("nonce")) != nonce)
-        || (claims.contains(QStringLiteral("nbf")) && claims.value(QStringLiteral("nbf")).toInteger() > now + 5)
+        || (claims.contains(QStringLiteral("nbf")) && jsonInteger(claims.value(QStringLiteral("nbf"))) > now + 5)
         || (audience.isArray() && audience.toArray().size() > 1 && claims.value(QStringLiteral("azp")) != client)
         || (claims.contains(QStringLiteral("azp")) && claims.value(QStringLiteral("azp")) != client)) return {};
     error->clear();
@@ -129,7 +142,7 @@ QString ChatGPTAuth::grantError(const QJsonObject &tokens)
     const auto scopes = tokens.value(QStringLiteral("scope")).toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (!scopes.contains(QStringLiteral("chatgpt.tokens.use.direct")) || !scopes.contains(QStringLiteral("resource.invoke")))
         return QStringLiteral("ChatGPT plan access was not granted. Enable plan usage for OkulAIr in ChatGPT settings, then sign in again. No paid API fallback will be used.");
-    if (tokens.value(QStringLiteral("access_token")).toString().isEmpty() || tokens.value(QStringLiteral("token_type")).toString().compare(QLatin1String("Bearer"), Qt::CaseInsensitive) != 0 || tokens.value(QStringLiteral("expires_in")).toInteger() <= 0)
+    if (tokens.value(QStringLiteral("access_token")).toString().isEmpty() || tokens.value(QStringLiteral("token_type")).toString().compare(QLatin1String("Bearer"), Qt::CaseInsensitive) != 0 || jsonInteger(tokens.value(QStringLiteral("expires_in"))) <= 0)
         return QStringLiteral("ChatGPT returned an incomplete credential set. Please sign in again.");
     return {};
 }
@@ -193,7 +206,7 @@ QString ChatGPTAuth::accountLabel() const
 QString ChatGPTAuth::accessToken() const
 {
     const auto current = account();
-    return current.value(QStringLiteral("expires_at")).toInteger() > QDateTime::currentSecsSinceEpoch() + 60 ? current.value(QStringLiteral("access_token")).toString() : QString();
+    return jsonInteger(current.value(QStringLiteral("expires_at"))) > QDateTime::currentSecsSinceEpoch() + 60 ? current.value(QStringLiteral("access_token")).toString() : QString();
 }
 bool ChatGPTAuth::busy() const { return m_busy; }
 bool ChatGPTAuth::hasCredentials() const { return !accessToken().isEmpty() || !account().value(QStringLiteral("refresh_token")).toString().isEmpty(); }
@@ -371,7 +384,7 @@ void ChatGPTAuth::acceptTokens(const QJsonObject &tokens, const QString &client,
         saved.insert(QStringLiteral("client_id"), client);
         saved.insert(QStringLiteral("subject"), claims.value(QStringLiteral("sub")));
         saved.insert(QStringLiteral("email"), claims.value(QStringLiteral("email")));
-        saved.insert(QStringLiteral("expires_at"), QDateTime::currentSecsSinceEpoch() + combined.value(QStringLiteral("expires_in")).toInteger());
+        saved.insert(QStringLiteral("expires_at"), QDateTime::currentSecsSinceEpoch() + jsonInteger(combined.value(QStringLiteral("expires_in"))));
         replaceAccount(saved);
         if (!write()) return;
         cancel();

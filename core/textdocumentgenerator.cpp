@@ -229,7 +229,7 @@ void TextDocumentGeneratorPrivate::generateTitleInfos()
                 break;
             } else {
                 // we'll need to be further into the stack
-                parentNodeStack.pop();
+                parentNodeStack.removeLast();
             }
         }
         if (parentNode) {
@@ -310,11 +310,16 @@ Document::OpenResult TextDocumentGenerator::loadDocumentWithPassword(const QStri
     const QList<TextDocumentGeneratorPrivate::LinkInfo> linkInfos = d->generateLinkInfos();
     const QList<TextDocumentGeneratorPrivate::AnnotationInfo> annotationInfos = d->generateAnnotationInfos();
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector.resize(d->mDocument->pageCount());
+#else
+    while (pagesVector.size() < d->mDocument->pageCount()) pagesVector.append(nullptr);
+    while (pagesVector.size() > d->mDocument->pageCount()) pagesVector.removeLast();
+#endif
 
     const QSize size = d->mDocument->pageSize().toSize();
 
-    QList<QList<Okular::ObjectRect *>> objects(d->mDocument->pageCount());
+    QVector<QList<Okular::ObjectRect *>> objects(d->mDocument->pageCount());
     for (const TextDocumentGeneratorPrivate::LinkInfo &info : linkInfos) {
         // in case that the converter report bogus link info data, do not assert here
         if (info.page < 0 || info.page >= objects.count()) {
@@ -329,7 +334,7 @@ Document::OpenResult TextDocumentGenerator::loadDocumentWithPassword(const QStri
         }
     }
 
-    QList<QList<Okular::Annotation *>> annots(d->mDocument->pageCount());
+    QVector<QList<Okular::Annotation *>> annots(d->mDocument->pageCount());
     for (const TextDocumentGeneratorPrivate::AnnotationInfo &info : annotationInfos) {
         annots[info.page].append(info.annotation);
     }

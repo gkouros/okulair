@@ -11,7 +11,7 @@ set(okularGenerator_md_PART_SRCS
 
 okular_add_generator(okularGenerator_md ${okularGenerator_md_PART_SRCS})
 
-target_link_libraries(okularGenerator_md PRIVATE okularcore KF6::I18n PkgConfig::Discount)
+target_link_libraries(okularGenerator_md PRIVATE okularcore KF${OKULAIR_QT_MAJOR}::I18n PkgConfig::Discount)
 
 ########### install files ###############
 if (BUILD_DESKTOP)

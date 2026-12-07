@@ -153,7 +153,9 @@ private:
     Okular::SignatureInfo m_info;
     Okular::NormalizedRect m_rect;
     int m_id;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     std::shared_ptr<Poppler::AsyncObject> m_asyncObject;
+#endif
     mutable std::unordered_map<SubscriptionHandle, std::function<void()>> m_updateSubscriptions;
 };
 

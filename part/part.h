@@ -134,6 +134,9 @@ public:
      * to 'args'.
      **/
     Part(QObject *parent, const QVariantList &args);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    Part(QWidget *parentWidget, QObject *parent, const QVariantList &args);
+#endif
 
     // Destructor
     ~Part() override;

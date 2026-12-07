@@ -119,7 +119,11 @@ public:
         , q(qq)
         , document(nullptr)
         , file(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/okular/bookmarks.xml"))
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         , manager(KBookmarkManager(file))
+#else
+        , manager(*KBookmarkManager::managerForFile(file, QStringLiteral("okular")))
+#endif
     {
     }
 
@@ -148,7 +152,11 @@ public:
     QHash<int, int> urlBookmarks;
     DocumentPrivate *document;
     QString file;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KBookmarkManager manager;
+#else
+    KBookmarkManager &manager;
+#endif
     QHash<QUrl, QString> knownFiles;
 };
 

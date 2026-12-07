@@ -51,7 +51,11 @@ QString JSApp::language() const
 {
     QLocale locale;
     QString lang = QLocale::languageToString(locale.language());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QString country = QLocale::territoryToString(locale.territory());
+#else
+    QString country = QLocale::countryToString(locale.country());
+#endif
     QString acroLang = QStringLiteral("ENU");
     if (lang == QLatin1String("da")) {
         acroLang = QStringLiteral("DAN"); // Danish

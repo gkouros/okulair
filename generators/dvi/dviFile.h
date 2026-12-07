@@ -15,6 +15,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QVector>
 #include <QMap>
 #include <QString>
 
@@ -38,7 +39,7 @@ public:
     QString filename;
     QString generatorString;
     quint16 total_pages;
-    QList<quint32> page_offset;
+    QVector<quint32> page_offset;
 
     /** Saves the DVI file. Returns true on success. */
     bool saveAs(const QString &filename);
@@ -100,7 +101,7 @@ public:
 
     /** Sets new DVI data; all old data is erased. EXPERIMENTAL, use
         with care. */
-    void setNewData(const QList<quint8> &newData)
+    void setNewData(const QVector<quint8> &newData)
     {
         dviData = newData;
     }
@@ -149,7 +150,7 @@ private:
 
     double cmPerDVIunit;
 
-    QList<quint8> dviData;
+    QVector<quint8> dviData;
 
     /** Map of filenames for converted PDF files
 

@@ -247,7 +247,14 @@ void NormalizedRect::transform(const QTransform &matrix)
 
 size_t Okular::qHash(const NormalizedRect &r, size_t seed)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     return ::qHashMulti(seed, r.bottom, r.right, r.top, r.left);
+#else
+    auto hash = ::qHash(r.bottom, static_cast<uint>(seed));
+    hash = ::qHash(r.right, hash);
+    hash = ::qHash(r.top, hash);
+    return ::qHash(r.left, hash);
+#endif
 }
 
 QDebug operator<<(QDebug debug, const Okular::NormalizedRect &r)

@@ -774,7 +774,12 @@ AnnotationActionHandler::~AnnotationActionHandler()
 void AnnotationActionHandler::setupAnnotationToolBarVisibilityAction()
 {
     // find the main window associated to the toggle toolbar action
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QList<QObject *> objects = d->aToolBarVisibility->associatedObjects();
+#else
+    QList<QObject *> objects;
+    for (QWidget *widget : d->aToolBarVisibility->associatedWidgets()) objects.append(widget);
+#endif
     auto itMainWindow = std::find_if(objects.begin(), objects.end(), [](const QObject *object) { return qobject_cast<const KParts::MainWindow *>(object) != nullptr; });
     Q_ASSERT(itMainWindow != objects.end());
     KParts::MainWindow *mw = qobject_cast<KParts::MainWindow *>(*itMainWindow);

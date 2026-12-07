@@ -11,7 +11,7 @@ set( okularGenerator_comicbook_PART_SRCS
    )
 
 add_library(okular_comicbook STATIC ${okularGenerator_comicbook_PART_SRCS})
-target_link_libraries(okular_comicbook okularcore KF6::I18n KF6::Archive)
+target_link_libraries(okular_comicbook okularcore KF${OKULAIR_QT_MAJOR}::I18n KF${OKULAIR_QT_MAJOR}::Archive)
 set_target_properties(okular_comicbook PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 okular_add_generator(okularGenerator_comicbook generator_comicbook.cpp)
@@ -29,7 +29,7 @@ if(BUILD_TESTING)
     add_definitions( -DKDESRCDIR="${CMAKE_CURRENT_SOURCE_DIR}/" )
     ecm_add_test(autotests/comicbooktest.cpp
         TEST_NAME "comicbooktest"
-        LINK_LIBRARIES Qt6::Test KF6::CoreAddons okularcore okular_comicbook
+        LINK_LIBRARIES Qt${OKULAIR_QT_MAJOR}::Test KF${OKULAIR_QT_MAJOR}::CoreAddons okularcore okular_comicbook
     )
 endif()
 

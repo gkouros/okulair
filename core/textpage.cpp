@@ -21,7 +21,6 @@
 #include <cstring>
 
 using namespace Okular;
-using namespace Qt::Literals::StringLiterals;
 
 // Many of the strings are being reused; especially
 // those less than 2 letters are very common
@@ -932,7 +931,7 @@ void TextPagePrivate::setWordList(const TextEntity::List &list)
  */
 static void removeSpace(TextEntity::List &words)
 {
-    erase_if(words, [](const TextEntity &word) { return word.text() == " "_L1; });
+    words.erase(std::remove_if(words.begin(), words.end(), [](const TextEntity &word) { return word.text() == QLatin1String(" "); }), words.end());
 }
 
 /**
@@ -1033,7 +1032,9 @@ static WordsWithCharacters makeWordFromCharacters(const TextEntity::List &charac
         }
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     wordsWithCharacters.shrink_to_fit();
+#endif
     return wordsWithCharacters;
 }
 
@@ -1116,7 +1117,9 @@ QList<QPair<WordsWithCharacters, QRect>> makeAndSortLines(const WordsWithCharact
         WordsWithCharacters &list = line.first;
         std::sort(list.begin(), list.end(), compareTinyTextEntityX);
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     lines.shrink_to_fit();
+#endif
 
     return lines;
 }
@@ -1548,7 +1551,9 @@ static RegionTextList XYCutForBoundingBoxes(const QList<WordWithCharacters> &wor
         }
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     tree.shrink_to_fit();
+#endif
     return tree;
 }
 
@@ -1613,7 +1618,9 @@ TextEntity::List addNecessarySpace(RegionTextList tree, int pageWidth, int pageH
     }
 
     // Step 03
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     res.shrink_to_fit();
+#endif
     return res;
 }
 

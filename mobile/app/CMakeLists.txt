@@ -6,12 +6,12 @@ include_directories(
 )
 add_executable(okularkirigami main.cpp)
 target_link_libraries(okularkirigami PRIVATE
-    Qt6::Widgets
-    Qt6::Qml
+    Qt${OKULAIR_QT_MAJOR}::Widgets
+    Qt${OKULAIR_QT_MAJOR}::Qml
     Qt::QuickControls2
-    KF6::I18n
-    KF6::CoreAddons
-    KF6::Crash
+    KF${OKULAIR_QT_MAJOR}::I18n
+    KF${OKULAIR_QT_MAJOR}::CoreAddons
+    KF${OKULAIR_QT_MAJOR}::Crash
 )
 
 ecm_add_qml_module(okularkirigami

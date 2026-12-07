@@ -141,6 +141,24 @@ protected:
     }
 };
 
+static QPointF presentationMousePosition(const QMouseEvent *event)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return event->position();
+#else
+    return event->localPos();
+#endif
+}
+
+static QString presentationActionName(KStandardAction::StandardAction action)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return KStandardAction::name(action);
+#else
+    return QString::fromLatin1(KStandardAction::name(action));
+#endif
+}
+
 PresentationWidget::PresentationWidget(QWidget *parent, Okular::Document *doc, DrawingToolActions *drawingToolActions, KActionCollection *collection)
     : QWidget(nullptr /* must be null, to have an independent widget */, Qt::FramelessWindowHint)
     , m_pressedLink(nullptr)
@@ -536,10 +554,10 @@ void PresentationWidget::setupActions()
 {
     addAction(m_ac->action(QStringLiteral("first_page")));
     addAction(m_ac->action(QStringLiteral("last_page")));
-    addAction(m_ac->action(KStandardAction::name(KStandardAction::Prior)));
-    addAction(m_ac->action(KStandardAction::name(KStandardAction::Next)));
-    addAction(m_ac->action(KStandardAction::name(KStandardAction::DocumentBack)));
-    addAction(m_ac->action(KStandardAction::name(KStandardAction::DocumentForward)));
+    addAction(m_ac->action(presentationActionName(KStandardAction::Prior)));
+    addAction(m_ac->action(presentationActionName(KStandardAction::Next)));
+    addAction(m_ac->action(presentationActionName(KStandardAction::DocumentBack)));
+    addAction(m_ac->action(presentationActionName(KStandardAction::DocumentForward)));
 
     QAction *action = m_ac->action(QStringLiteral("switch_blackscreen_mode"));
     connect(action, &QAction::toggled, this, &PresentationWidget::toggleBlackScreenMode);
@@ -582,10 +600,12 @@ bool PresentationWidget::eventFilter(QObject *o, QEvent *e)
 // <widget events>
 bool PresentationWidget::event(QEvent *e)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     if (e->type() == QEvent::DevicePixelRatioChange) {
         invalidatePixmaps();
         return QWidget::event(e);
     }
+#endif
 
     if (e->type() == QEvent::Gesture) {
         return gestureEvent(static_cast<QGestureEvent *>(e));
@@ -727,11 +747,11 @@ void PresentationWidget::mousePressEvent(QMouseEvent *e)
     // pressing left button
     if (e->button() == Qt::LeftButton) {
         // if pressing on a link, skip other checks
-        if ((m_pressedLink = getLink(e->position()))) {
+        if ((m_pressedLink = getLink(presentationMousePosition(e)))) {
             return;
         }
 
-        const Okular::Annotation *annotation = getAnnotation(e->position());
+        const Okular::Annotation *annotation = getAnnotation(presentationMousePosition(e));
         if (annotation) {
             if (annotation->subType() == Okular::Annotation::AMovie) {
                 const Okular::MovieAnnotation *movieAnnotation = static_cast<const Okular::MovieAnnotation *>(annotation);
@@ -767,7 +787,7 @@ void PresentationWidget::mousePressEvent(QMouseEvent *e)
         else if (Okular::Settings::slidesTapNavigation() != Okular::Settings::EnumSlidesTapNavigation::Disabled) {
             switch (Okular::Settings::slidesTapNavigation()) {
             case Okular::Settings::EnumSlidesTapNavigation::ForwardBackward: {
-                if (e->position().x() < (qreal(geometry().width()) / 2)) {
+                if (presentationMousePosition(e).x() < (qreal(geometry().width()) / 2)) {
                     m_goToPreviousPageOnRelease = true;
                 } else {
                     m_goToNextPageOnRelease = true;
@@ -803,7 +823,7 @@ void PresentationWidget::mouseReleaseEvent(QMouseEvent *e)
 
     // if releasing on the same link we pressed over, execute it
     if (m_pressedLink && e->button() == Qt::LeftButton) {
-        const Okular::Action *link = getLink(e->position());
+        const Okular::Action *link = getLink(presentationMousePosition(e));
         if (link == m_pressedLink) {
             m_document->processAction(link);
         }
@@ -830,12 +850,12 @@ void PresentationWidget::mouseMoveEvent(QMouseEvent *e)
 
     // update cursor and tooltip if hovering a link
     if (!m_drawingEngine && Okular::Settings::slidesCursor() != Okular::Settings::EnumSlidesCursor::Hidden) {
-        testCursorOnLink(e->position());
+        testCursorOnLink(presentationMousePosition(e));
     }
 
     if (!m_topBar->isHidden()) {
         // hide a shown bar when exiting the area
-        if (e->position().y() > (m_topBar->height() + 1)) {
+        if (presentationMousePosition(e).y() > (m_topBar->height() + 1)) {
             showTopBar(false);
             setFocus(Qt::OtherFocusReason);
         }
@@ -848,7 +868,7 @@ void PresentationWidget::mouseMoveEvent(QMouseEvent *e)
             }
         } else {
             // show the bar if reaching top 2 pixels
-            if (e->position().y() <= 1) {
+            if (presentationMousePosition(e).y() <= 1) {
                 showTopBar(true);
             } else if ((QApplication::mouseButtons() & Qt::LeftButton) && m_overlayGeometry.contains(e->pos())) {
                 // handle "dragging the wheel" if clicking on its geometry
@@ -995,11 +1015,20 @@ void PresentationWidget::resizeEvent(QResizeEvent *re)
     // END Content area
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 void PresentationWidget::enterEvent(QEnterEvent *e)
+#else
+void PresentationWidget::enterEvent(QEvent *e)
+#endif
 {
     if (!m_topBar->isHidden()) {
         // This can happen when we exited the widget via a "tooltip" and the tooltip disappears
-        if (e->position().y() > (m_topBar->height() + 1)) {
+        #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const auto enterY = e->position().y();
+#else
+        const auto enterY = mapFromGlobal(QCursor::pos()).y();
+#endif
+        if (enterY > (m_topBar->height() + 1)) {
             showTopBar(false);
         }
     }
@@ -1408,7 +1437,7 @@ QRect PresentationWidget::routeMouseDrawingEvent(QMouseEvent *e)
         hasclicked = true;
     }
 
-    QPointF mousePos = e->position();
+    QPointF mousePos = presentationMousePosition(e);
     double nX = (mousePos.x() - (double)geom.left()) / (double)geom.width();
     double nY = (mousePos.y() - (double)geom.top()) / (double)geom.height();
     QRect ret;
@@ -1737,7 +1766,7 @@ void PresentationWidget::invalidatePixmaps()
 
 void PresentationWidget::chooseScreen(QAction *act)
 {
-    if (!act || act->data().metaType().id() != QMetaType::Int) {
+    if (!act || act->data().userType() != QMetaType::Int) {
         return;
     }
 

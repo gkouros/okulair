@@ -37,14 +37,14 @@ ecm_target_qml_sources(okularplugin PRIVATE PATH private SOURCES
 )
 
 target_link_libraries(okularplugin PRIVATE
-    Qt6::Quick
-    Qt6::Qml
-    Qt6::Core
-    Qt6::Xml
-    Qt6::Svg
-    KF6::Bookmarks
-    KF6::I18n
-    KF6::Service
+    Qt${OKULAIR_QT_MAJOR}::Quick
+    Qt${OKULAIR_QT_MAJOR}::Qml
+    Qt${OKULAIR_QT_MAJOR}::Core
+    Qt${OKULAIR_QT_MAJOR}::Xml
+    Qt${OKULAIR_QT_MAJOR}::Svg
+    KF${OKULAIR_QT_MAJOR}::Bookmarks
+    KF${OKULAIR_QT_MAJOR}::I18n
+    KF${OKULAIR_QT_MAJOR}::Service
     okularcore
 )
 

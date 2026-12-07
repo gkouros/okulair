@@ -22,7 +22,11 @@ static const int ToolXmlRole = Qt::UserRole;
 static QPixmap colorDecorationFromToolDescription(const QString &toolDescription)
 {
     QDomDocument doc;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     doc.setContent(toolDescription, QDomDocument::ParseOption::UseNamespaceProcessing);
+#else
+    doc.setContent(toolDescription, true);
+#endif
     const QDomElement toolElement = doc.documentElement();
     const QDomElement engineElement = toolElement.elementsByTagName(QStringLiteral("engine")).at(0).toElement();
     const QDomElement annotationElement = engineElement.elementsByTagName(QStringLiteral("annotation")).at(0).toElement();

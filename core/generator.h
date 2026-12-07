@@ -826,6 +826,7 @@ private:
 }
 
 Q_DECLARE_METATYPE(Okular::PixmapRequest *)
+Q_DECLARE_METATYPE(Okular::ExportFormat::StandardExportFormat)
 
 #define OkularGeneratorInterface_iid "org.kde.okular.Generator"
 Q_DECLARE_INTERFACE(Okular::Generator, OkularGeneratorInterface_iid)

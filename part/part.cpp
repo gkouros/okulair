@@ -273,7 +273,7 @@ static Okular::EmbedMode detectEmbedMode(QWidget *parentWidget, QObject *parent,
     }
 
     for (const QVariant &arg : args) {
-        if (arg.metaType().id() == QMetaType::QString) {
+        if (arg.userType() == QMetaType::QString) {
             if (arg.toString() == QLatin1String("Print/Preview")) {
                 return Okular::PrintPreviewMode;
             } else if (arg.toString() == QLatin1String("ViewerWidget")) {
@@ -288,7 +288,7 @@ static Okular::EmbedMode detectEmbedMode(QWidget *parentWidget, QObject *parent,
 static QString detectConfigFileName(const QVariantList &args)
 {
     for (const QVariant &arg : args) {
-        if (arg.metaType().id() == QMetaType::QString) {
+        if (arg.userType() == QMetaType::QString) {
             QString argString = arg.toString();
             int separatorIndex = argString.indexOf(QStringLiteral("="));
             if (separatorIndex >= 0 && argString.left(separatorIndex) == QLatin1String("ConfigFileName")) {
@@ -312,8 +312,27 @@ static bool keepFileOpen()
 
 int Okular::Part::numberOfParts = 0;
 
+namespace
+{
+QString standardActionName(KStandardAction::StandardAction action)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return KStandardAction::name(action);
+#else
+    return QString::fromLatin1(KStandardAction::name(action));
+#endif
+}
+}
+
 namespace Okular
 {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+Part::Part(QWidget *parentWidget, QObject *parent, const QVariantList &args)
+    : Part(parent, args)
+{
+    if (parentWidget && widget()) widget()->setParent(parentWidget);
+}
+#endif
 Part::Part(QObject *parent, const QVariantList &args)
     : KParts::ReadWritePart(parent)
     , m_tempfile(nullptr)
@@ -352,7 +371,7 @@ Part::Part(QObject *parent, const QVariantList &args)
     connect(this, &KParts::ReadOnlyPart::started, this, &Part::slotJobStarted);
 
     // connect the completed signal so we can put the window caption when loading remote files
-    connect(this, &Part::completed, this, &Part::setWindowTitleFromDocument);
+    connect(this, QOverload<>::of(&Part::completed), this, &Part::setWindowTitleFromDocument);
     connect(this, &KParts::ReadOnlyPart::canceled, this, &Part::loadCancelled);
 
     // create browser extension (for printing when embedded into browser)
@@ -459,7 +478,9 @@ Part::Part(QObject *parent, const QVariantList &args)
     m_migrationMessage->setVisible(false);
     m_migrationMessage->setWordWrap(true);
     m_migrationMessage->setMessageType(KMessageWidget::Warning);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_migrationMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     m_migrationMessage->setText(
         i18n("This document contains annotations or form data that were saved internally by a previous Okular version. Internal storage is <b>no longer supported</b>.<br/>Please save to a file in order to move them if you want to continue "
              "to edit the document."));
@@ -468,7 +489,9 @@ Part::Part(QObject *parent, const QVariantList &args)
     m_topMessage->setVisible(false);
     m_topMessage->setWordWrap(true);
     m_topMessage->setMessageType(KMessageWidget::Information);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_topMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     m_topMessage->setText(i18n("This document has embedded files. <a href=\"okular:/embeddedfiles\">Click here to see them</a> or go to File -> Embedded Files."));
     m_topMessage->setIcon(QIcon::fromTheme(QStringLiteral("mail-attachment")));
     connect(m_topMessage, &KMessageWidget::linkActivated, this, &Part::slotShowEmbeddedFiles);
@@ -477,13 +500,17 @@ Part::Part(QObject *parent, const QVariantList &args)
     m_formsMessage->setVisible(false);
     m_formsMessage->setWordWrap(true);
     m_formsMessage->setMessageType(KMessageWidget::Information);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_formsMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     rightLayout->addWidget(m_formsMessage);
     m_infoMessage = new KMessageWidget(rightContainer);
     m_infoMessage->setVisible(false);
     m_infoMessage->setWordWrap(true);
     m_infoMessage->setMessageType(KMessageWidget::Information);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_infoMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     rightLayout->addWidget(m_infoMessage);
     m_infoTimer = new QTimer();
     m_infoTimer->setSingleShot(true);
@@ -491,21 +518,27 @@ Part::Part(QObject *parent, const QVariantList &args)
     m_printMightDifferMessage = new KMessageWidget(rightContainer);
     m_printMightDifferMessage->setVisible(false);
     m_printMightDifferMessage->setWordWrap(true);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_printMightDifferMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     m_printMightDifferMessage->setText(
         i18nc("This is a normal pdf feature, but can be abused by hostile parties", "This document has elements that might be hidden or shown differently when printed. For important documents, please verify both."));
     rightLayout->addWidget(m_printMightDifferMessage);
     m_signatureMessage = new KMessageWidget(rightContainer);
     m_signatureMessage->setVisible(false);
     m_signatureMessage->setWordWrap(true);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_signatureMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     rightLayout->addWidget(m_signatureMessage);
     m_signatureInProgressMessage = new KMessageWidget(rightContainer);
     m_signatureInProgressMessage->setCloseButtonVisible(false);
     m_signatureInProgressMessage->setVisible(false);
     m_signatureInProgressMessage->setWordWrap(true);
     m_signatureInProgressMessage->setText(i18n("Signing in progress. You can adjust the position and size of the signature"));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_signatureInProgressMessage->setPosition(KMessageWidget::Position::Header);
+#endif
     QAction *finishSigningAction = new QAction(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18nc("@action:button finish the signing process", "Finish Signing"), this);
     connect(finishSigningAction, &QAction::triggered, this, &Part::finishSigning);
     m_signatureInProgressMessage->addAction(finishSigningAction);
@@ -922,7 +955,11 @@ void Part::setupActions()
 {
     KActionCollection *ac = actionCollection();
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KActionMenu *schemeMenu = KColorSchemeMenu::createMenu(KColorSchemeManager::instance(), this);
+#else
+    KActionMenu *schemeMenu = KColorSchemeMenu::createMenu(new KColorSchemeManager(this), this);
+#endif
     ac->addAction(QStringLiteral("colorscheme_menu"), schemeMenu->menu()->menuAction());
 
     m_copy = KStandardAction::create(KStandardAction::Copy, nullptr, nullptr, ac);
@@ -1242,7 +1279,11 @@ void Part::openUrlFromDocument(const QUrl &url)
             return;
         }
     } else {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         KIO::StatJob *statJob = KIO::stat(url, KIO::StatJob::SourceSide);
+#else
+        KIO::StatJob *statJob = KIO::stat(url, KIO::StatJob::SourceSide, 2);
+#endif
         KJobWidgets::setWindow(statJob, widget());
         if (!statJob->exec() || statJob->error()) {
             KMessageBox::error(widget(), i18n("Could not open '%1' (%2) ", url.toDisplayString(), statJob->errorString()));
@@ -1429,7 +1470,7 @@ bool Part::slotImportPSFile()
         const QStringList args {url.toLocalFile(), m_temporaryLocalFile};
         QProcess *p = new QProcess();
         m_pageView->displayMessage(i18n("Importing PS file as PDF (this may take a while)…"));
-        connect(p, &QProcess::finished, this, &Part::psTransformEnded);
+        connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &Part::psTransformEnded);
         p->start(app, args);
         return true;
     }
@@ -2498,7 +2539,7 @@ public:
         slider->setTickInterval(max / 10);
 
         connect(slider, &QSlider::valueChanged, spinbox, &QSpinBox::setValue);
-        connect(spinbox, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+        connect(spinbox, QOverload<int>::of(&QSpinBox::valueChanged), slider, &QSlider::setValue);
 
         QLabel *label = new QLabel(i18n("&Page:"), this);
         label->setBuddy(spinbox);
@@ -3300,10 +3341,10 @@ void Part::showMenu(const Okular::Page *page, const QPoint point, const QString 
     const bool isCurrentPage = page && page->number() == m_document->viewport().pageNumber;
 
     if (!m_showMenuBarAction) {
-        m_showMenuBarAction = findActionInKPartHierarchy<KToggleAction>(KStandardAction::name(KStandardAction::ShowMenubar));
+        m_showMenuBarAction = findActionInKPartHierarchy<KToggleAction>(standardActionName(KStandardAction::ShowMenubar));
     }
     if (!m_showFullScreenAction) {
-        m_showFullScreenAction = findActionInKPartHierarchy<KToggleFullScreenAction>(KStandardAction::name(KStandardAction::FullScreen));
+        m_showFullScreenAction = findActionInKPartHierarchy<KToggleFullScreenAction>(standardActionName(KStandardAction::FullScreen));
     }
 
     QMenu popup;
@@ -3460,7 +3501,7 @@ void Part::slotUpdateHamburgerMenu()
         menu = new QMenu(widget());
         m_hamburgerMenuAction->setMenu(menu);
         if (!m_showMenuBarAction) {
-            m_showMenuBarAction = findActionInKPartHierarchy<KToggleAction>(KStandardAction::name(KStandardAction::ShowMenubar));
+            m_showMenuBarAction = findActionInKPartHierarchy<KToggleAction>(standardActionName(KStandardAction::ShowMenubar));
         }
         m_hamburgerMenuAction->setShowMenuBarAction(m_showMenuBarAction);
     } else {
@@ -3497,8 +3538,8 @@ void Part::slotUpdateHamburgerMenu()
     // To retrieve an action, it is fastest to use a direct pointer if available (m_action), otherwise use
     // ac->action(actionName) and if the action isn't in the actionCollection() of this part,
     // use findActionInKPartHierarchy(actionName).
-    menu->addAction(findActionInKPartHierarchy(KStandardAction::name(KStandardAction::Open)));
-    menu->addAction(findActionInKPartHierarchy(KStandardAction::name(KStandardAction::OpenRecent)));
+    menu->addAction(findActionInKPartHierarchy(standardActionName(KStandardAction::Open)));
+    menu->addAction(findActionInKPartHierarchy(standardActionName(KStandardAction::OpenRecent)));
     menu->addAction(m_save);
     menu->addAction(m_saveAs);
     menu->addSeparator();
@@ -3513,11 +3554,11 @@ void Part::slotUpdateHamburgerMenu()
     if (!visibleMainToolbar || visibleMainToolbar->actions().contains(ac->action(QStringLiteral("annotation_favorites")))) {
         menu->addAction(ac->action(QStringLiteral("mouse_toggle_annotate")));
     }
-    menu->addAction(ac->action(KStandardAction::name(KStandardAction::Undo)));
-    menu->addAction(ac->action(KStandardAction::name(KStandardAction::Redo)));
+    menu->addAction(ac->action(standardActionName(KStandardAction::Undo)));
+    menu->addAction(ac->action(standardActionName(KStandardAction::Redo)));
     menu->addSeparator();
 
-    menu->addAction(findActionInKPartHierarchy(KStandardAction::name(KStandardAction::Print)));
+    menu->addAction(findActionInKPartHierarchy(standardActionName(KStandardAction::Print)));
     menu->addAction(m_printPreview);
     menu->addSeparator();
     menu->addAction(ac->action(QStringLiteral("add_digital_signature")));
@@ -3535,7 +3576,7 @@ void Part::slotUpdateHamburgerMenu()
     }
     auto curatedViewMenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("page-2sides")), menuBar ? menuBar->actions().at(1)->text() : QStringLiteral("View"));
     if (!m_showFullScreenAction) {
-        m_showFullScreenAction = findActionInKPartHierarchy<KToggleFullScreenAction>(KStandardAction::name(KStandardAction::FullScreen));
+        m_showFullScreenAction = findActionInKPartHierarchy<KToggleFullScreenAction>(standardActionName(KStandardAction::FullScreen));
     }
     curatedViewMenu->addAction(m_showFullScreenAction);
     curatedViewMenu->addAction(m_showPresentation);

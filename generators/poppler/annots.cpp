@@ -17,6 +17,9 @@
 #include <QLoggingCategory>
 #include <QTemporaryFile>
 #include <QVariant>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QLinkedList>
+#endif
 
 #include <core/annotations.h>
 #include <core/area.h>
@@ -287,7 +290,11 @@ static void setSharedAnnotationPropertiesToPopplerAnnotation(const Okular::Annot
 
     // Note: flags and boundary must be set first in order to correctly handle
     // FixedRotation annotations.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     popplerAnnotation->setFlags(static_cast<Poppler::Annotation::Flags>(maskExportedFlags(okularAnnotation->flags())));
+#else
+    popplerAnnotation->setFlags(maskExportedFlags(okularAnnotation->flags()));
+#endif
     popplerAnnotation->setBoundary(normRectToRectF(okularAnnotation->boundingRectangle()));
 
     popplerAnnotation->setStyle(okularToPoppler(okularAnnotation->style()));
@@ -366,14 +373,26 @@ static void updatePopplerAnnotationFromOkularAnnotation(const Okular::TextAnnota
     pTextAnnotation->setTextIcon(oTextAnnotation->textIcon());
     pTextAnnotation->setTextFont(oTextAnnotation->textFont());
     pTextAnnotation->setTextColor(oTextAnnotation->textColor());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pTextAnnotation->setInplaceAlign(static_cast<Poppler::TextAnnotation::InplaceAlignPosition>(oTextAnnotation->inplaceAlignment()));
+#else
+    pTextAnnotation->setInplaceAlign(oTextAnnotation->inplaceAlignment());
+#endif
     pTextAnnotation->setInplaceIntent(okularToPoppler(oTextAnnotation->inplaceIntent()));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pTextAnnotation->setCalloutPoints(QList<QPointF>());
+#else
+    pTextAnnotation->setCalloutPoints(QVector<QPointF>());
+#endif
 }
 
 static void updatePopplerAnnotationFromOkularAnnotation(const Okular::LineAnnotation *oLineAnnotation, Poppler::LineAnnotation *pLineAnnotation)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QList<QPointF> points;
+#else
+    QLinkedList<QPointF> points;
+#endif
     const QList<Okular::NormalizedPoint> annotPoints = oLineAnnotation->linePoints();
     for (const Okular::NormalizedPoint &p : annotPoints) {
         points.append(normPointToPointF(p));
@@ -422,10 +441,18 @@ static void updatePopplerAnnotationFromOkularAnnotation(const Okular::StampAnnot
 
 static void updatePopplerAnnotationFromOkularAnnotation(const Okular::InkAnnotation *oInkAnnotation, Poppler::InkAnnotation *pInkAnnotation)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QList<QList<QPointF>> paths;
+#else
+    QList<QLinkedList<QPointF>> paths;
+#endif
     const QList<QList<Okular::NormalizedPoint>> inkPathsList = oInkAnnotation->inkPaths();
     for (const QList<Okular::NormalizedPoint> &path : inkPathsList) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         QList<QPointF> points;
+#else
+        QLinkedList<QPointF> points;
+#endif
         for (const Okular::NormalizedPoint &p : path) {
             points.append(normPointToPointF(p));
         }
@@ -490,6 +517,7 @@ static Poppler::Annotation *createPopplerAnnotationFromOkularAnnotation(const Ok
     return pStampAnnotation;
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 static Okular::SigningResult popplerToOkular(Poppler::SignatureAnnotation::SigningResult pResult)
 {
     switch (pResult) {
@@ -612,6 +640,7 @@ static std::unique_ptr<Poppler::Annotation> createPopplerAnnotationFromOkularAnn
 
     return pSignatureAnnotation;
 }
+#endif
 
 static Poppler::Annotation *createPopplerAnnotationFromOkularAnnotation(const Okular::InkAnnotation *oInkAnnotation)
 {
@@ -636,7 +665,7 @@ void PopplerAnnotationProxy::notifyAddition(Okular::Annotation *okl_ann, int pag
 {
     QMutexLocker ml(mutex);
 
-    std::unique_ptr<Poppler::Page> ppl_page = ppl_doc->page(page);
+    std::unique_ptr<Poppler::Page> ppl_page(ppl_doc->page(page));
 
     // Create poppler annotation
     Poppler::Annotation *ppl_ann = nullptr;
@@ -677,12 +706,17 @@ void PopplerAnnotationProxy::notifyAddition(Okular::Annotation *okl_ann, int pag
         ppl_ann = createPopplerAnnotationFromOkularAnnotation(static_cast<Okular::CaretAnnotation *>(okl_ann));
         break;
     case Okular::Annotation::AWidget: {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         if (auto signatureAnnt = dynamic_cast<Okular::SignatureAnnotation *>(okl_ann)) {
             signatureAnnt->setPage(page);
             ppl_ann = createPopplerAnnotationFromOkularAnnotation(signatureAnnt, ppl_doc).release();
         } else {
             qWarning() << "Unsupported annotation type" << okl_ann->subType();
         }
+#else
+        qWarning() << "Creating signature annotations requires a newer Poppler version";
+        return;
+#endif
 
         break;
     }
@@ -726,7 +760,11 @@ void PopplerAnnotationProxy::notifyModification(const Okular::Annotation *okl_an
     // Set basic properties
     // Note: flags and boundary must be set first in order to correctly handle
     // FixedRotation annotations.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     ppl_ann->setFlags(static_cast<Poppler::Annotation::Flags>(maskExportedFlags(okl_ann->flags())));
+#else
+    ppl_ann->setFlags(maskExportedFlags(okl_ann->flags()));
+#endif
     ppl_ann->setBoundary(normRectToRectF(okl_ann->boundingRectangle()));
 
     ppl_ann->setAuthor(okl_ann->author());
@@ -763,7 +801,7 @@ void PopplerAnnotationProxy::notifyModification(const Okular::Annotation *okl_an
     case Poppler::Annotation::AStamp: {
         const Okular::StampAnnotation *okl_stampann = static_cast<const Okular::StampAnnotation *>(okl_ann);
         Poppler::StampAnnotation *ppl_stampann = static_cast<Poppler::StampAnnotation *>(ppl_ann);
-        std::unique_ptr<Poppler::Page> ppl_page = ppl_doc->page(page);
+        std::unique_ptr<Poppler::Page> ppl_page(ppl_doc->page(page));
         updatePopplerAnnotationFromOkularAnnotation(okl_stampann, ppl_stampann, ppl_page.get());
         break;
     }
@@ -774,6 +812,7 @@ void PopplerAnnotationProxy::notifyModification(const Okular::Annotation *okl_an
         break;
     }
     case Poppler::Annotation::AWidget: {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         if (auto signature = dynamic_cast<const Okular::SignatureAnnotation *>(okl_ann)) {
             auto helper = static_cast<const SignatureImageHelper *>(signature->nativeData());
 
@@ -790,6 +829,7 @@ void PopplerAnnotationProxy::notifyModification(const Okular::Annotation *okl_an
 
             break;
         }
+#endif
     }
         [[fallthrough]];
     default:
@@ -810,7 +850,7 @@ void PopplerAnnotationProxy::notifyRemoval(Okular::Annotation *okl_ann, int page
 
     QMutexLocker ml(mutex);
 
-    std::unique_ptr<Poppler::Page> ppl_page = ppl_doc->page(page);
+    std::unique_ptr<Poppler::Page> ppl_page(ppl_doc->page(page));
     annotationsOnOpenHash->remove(okl_ann);
     if (okl_ann->subType() == Okular::Annotation::AStamp) {
         deletedStampsAnnotationAppearance[static_cast<Okular::StampAnnotation *>(okl_ann)] = ppl_ann->annotationAppearance();
@@ -1056,7 +1096,7 @@ static Okular::Annotation *createAnnotationFromPopplerAnnotation(const Poppler::
     oLineAnn->setLineIntent(popplerToOkular(popplerAnnotation->lineIntent()));
 
     QList<Okular::NormalizedPoint> points;
-    const QList<QPointF> popplerPoints = popplerAnnotation->linePoints();
+    const auto popplerPoints = popplerAnnotation->linePoints();
     for (const QPointF &p : popplerPoints) {
         points << Okular::NormalizedPoint(p.x(), p.y());
     }
@@ -1106,9 +1146,9 @@ static Okular::Annotation *createAnnotationFromPopplerAnnotation(const Poppler::
 {
     Okular::InkAnnotation *oInkAnn = new Okular::InkAnnotation();
 
-    const QList<QList<QPointF>> popplerInkPaths = popplerAnnotation->inkPaths();
+    const auto popplerInkPaths = popplerAnnotation->inkPaths();
     QList<QList<Okular::NormalizedPoint>> okularInkPaths;
-    for (const QList<QPointF> &popplerInkPath : popplerInkPaths) {
+    for (const auto &popplerInkPath : popplerInkPaths) {
         QList<Okular::NormalizedPoint> okularInkPath;
         for (const QPointF &popplerPoint : popplerInkPath) {
             okularInkPath << Okular::NormalizedPoint(popplerPoint.x(), popplerPoint.y());
@@ -1294,7 +1334,7 @@ Okular::Annotation *createAnnotationFromPopplerAnnotation(Poppler::Annotation *p
         okularStyle.setLineStyle(popplerToOkular(popplerStyle.lineStyle()));
         okularStyle.setXCorners(popplerStyle.xCorners());
         okularStyle.setYCorners(popplerStyle.yCorners());
-        const QList<double> &dashArray = popplerStyle.dashArray();
+        const auto &dashArray = popplerStyle.dashArray();
         if (dashArray.size() > 0) {
             okularStyle.setMarks(dashArray[0]);
         }
@@ -1319,7 +1359,13 @@ Okular::Annotation *createAnnotationFromPopplerAnnotation(Poppler::Annotation *p
 
         // Convert the poppler revisions to Okular revisions
         QList<Okular::Annotation::Revision> &okularRevisions = okularAnnotation->revisions();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         std::vector<std::unique_ptr<Poppler::Annotation>> popplerRevisions = popplerAnnotation->revisions();
+#else
+        std::vector<std::unique_ptr<Poppler::Annotation>> popplerRevisions;
+        const auto rawRevisions = popplerAnnotation->revisions();
+        for (auto *revision : rawRevisions) popplerRevisions.emplace_back(revision);
+#endif
         for (auto &popplerRevision : popplerRevisions) {
             bool deletePopplerRevision;
             Okular::Annotation::Revision okularRevision;

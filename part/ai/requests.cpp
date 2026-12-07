@@ -22,6 +22,7 @@
 #include <QFrame>
 #include <QScreen>
 #include <QPainter>
+#include <algorithm>
 using namespace OkulAIr;
 void AssistantWidget::initRequests()
 {
@@ -73,7 +74,7 @@ void AssistantWidget::initRequests()
     const KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights"));
     m_autoExplain->setChecked(config.readEntry("ExplainManual", false));
     auto *settingsLayout = static_cast<QVBoxLayout *>(m_settings->layout()); settingsLayout->insertWidget(settingsLayout->count()-1, m_autoExplain);
-    connect(m_autoExplain, &QCheckBox::toggled, this, [this](bool on) { if (!on) { m_requests.removeIf([](const Request &request) { return request.kind == QLatin1String("annotation"); }); if (m_busy && m_kind == QLatin1String("annotation")) stop(); else refreshRequests(); } KConfigGroup c(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights")); c.writeEntry("ExplainManual", on); c.sync(); });
+    connect(m_autoExplain, &QCheckBox::toggled, this, [this](bool on) { if (!on) { m_requests.erase(std::remove_if(m_requests.begin(), m_requests.end(), [](const Request &request) { return request.kind == QLatin1String("annotation"); }), m_requests.end()); if (m_busy && m_kind == QLatin1String("annotation")) stop(); else refreshRequests(); } KConfigGroup c(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights")); c.writeEntry("ExplainManual", on); c.sync(); });
     m_requestPanel->hide();
 }
 void AssistantWidget::refreshRequests()
@@ -92,7 +93,7 @@ void AssistantWidget::refreshRequests()
         auto *cancel = new QToolButton(row); cancel->setText(QStringLiteral("×")); cancel->setToolTip(i18n("Cancel this request"));
         cancel->setObjectName(id == QLatin1String("background-highlights") ? QStringLiteral("aiCancelHighlights") : running ? QStringLiteral("aiCancelRunningRequest") : QStringLiteral("aiCancelRequest_%1").arg(id));
         layout->addWidget(cancel); item->setSizeHint(row->sizeHint()); m_requestList->setItemWidget(item, row);
-        connect(cancel, &QToolButton::clicked, this, [this, id, running] { if (id == QLatin1String("background-highlights")) stopHighlights(true); else if (running) stop(); else { m_requests.removeIf([&id](const Request &request) { return request.id == id; }); refreshRequests(); } });
+        connect(cancel, &QToolButton::clicked, this, [this, id, running] { if (id == QLatin1String("background-highlights")) stopHighlights(true); else if (running) stop(); else { m_requests.erase(std::remove_if(m_requests.begin(), m_requests.end(), [&id](const Request &request) { return request.id == id; }), m_requests.end()); refreshRequests(); } });
     };
     const auto title = [](const QString &kind, const QString &question) { return kind == QLatin1String("highlights") ? i18n("Highlight document") : kind == QLatin1String("summary") ? i18n("Paper overview") : kind == QLatin1String("annotation") ? i18n("Explain highlight") : question; };
     if (m_highlighting) add(QStringLiteral("background-highlights"), i18n("Highlight document · page %1 of %2", m_highlightNextPage, m_highlightPages.size()), true);

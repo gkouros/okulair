@@ -100,7 +100,7 @@ std::optional<SigningInformation> getCertificateAndPasswordForSigning(PageView *
     QFontMetrics fm = dialog.fontMetrics();
     dialog.ui->list->setMinimumWidth(fm.averageCharWidth() * (minWidth + 5));
     dialog.ui->list->setModel(&certificateModel);
-    if (certificateModelUnderlying.types() == SignaturePartUtils::CertificateType::SMime) {
+    if (certificateModelUnderlying.types() == SignaturePartUtils::CertificateTypes(SignaturePartUtils::CertificateType::SMime)) {
         // Only one type of certificates, no need to show filters
         for (int i = 0; i < dialog.ui->toggleTypes->count(); i++) {
             auto item = dialog.ui->toggleTypes->itemAt(i);
@@ -272,7 +272,9 @@ std::optional<SigningInformation> getCertificateAndPasswordForSigning(PageView *
         const QString title = i18n("Enter password/pin (if any) to unlock certificate: %1", cert.nickName());
         bool ok = false;
         QPointer<KPasswordDialog> passwordDialog = new KPasswordDialog(nullptr);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         passwordDialog->setRevealPasswordMode(KPassword::RevealMode::OnlyNew);
+#endif
         passwordDialog->setPrompt(title);
         if (!passwordDialog->exec()) {
             delete passwordDialog;

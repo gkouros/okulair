@@ -12,6 +12,9 @@
 
 #include <QDebug>
 #include <QJSEngine>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QQmlEngine>
+#endif
 #include <assert.h>
 
 #include "../document_p.h"
@@ -85,7 +88,11 @@ QJSValue JSDocument::dataObjects() const
         QList<EmbeddedFile *>::ConstIterator it = files->begin(), itEnd = files->end();
         for (int i = 0; it != itEnd; ++it, ++i) {
             QJSValue newdata = qjsEngine(this)->newQObject(new JSData(*it, qjsEngine(this)));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             QJSEngine::setObjectOwnership(newdata.toQObject(), QJSEngine::CppOwnership);
+#else
+            QQmlEngine::setObjectOwnership(newdata.toQObject(), QQmlEngine::CppOwnership);
+#endif
             dataObjects.setProperty(i, newdata);
         }
     }
@@ -226,7 +233,11 @@ QJSValue JSDocument::getOCGs([[maybe_unused]] int nPage) const
             const QModelIndex index = model->index(i, j);
 
             QJSValue item = qjsEngine(this)->newQObject(new JSOCG(model, i, j, qjsEngine(this)));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             QJSEngine::setObjectOwnership(item.toQObject(), QJSEngine::CppOwnership);
+#else
+            QQmlEngine::setObjectOwnership(item.toQObject(), QQmlEngine::CppOwnership);
+#endif
             item.setProperty(QStringLiteral("name"), model->data(index, Qt::DisplayRole).toString());
             item.setProperty(QStringLiteral("initState"), model->data(index, Qt::CheckStateRole).toBool());
 

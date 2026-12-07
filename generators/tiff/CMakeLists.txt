@@ -8,7 +8,7 @@ set(okularGenerator_tiff_SRCS
 )
 
 okular_add_generator(okularGenerator_tiff ${okularGenerator_tiff_SRCS})
-target_link_libraries(okularGenerator_tiff okularcore TIFF::TIFF KF6::I18n)
+target_link_libraries(okularGenerator_tiff okularcore TIFF::TIFF KF${OKULAIR_QT_MAJOR}::I18n)
 
 ########### install files ###############
 if (BUILD_DESKTOP)

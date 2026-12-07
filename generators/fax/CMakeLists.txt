@@ -7,7 +7,7 @@ set(okularGenerator_fax_PART_SRCS generator_fax.cpp faxdocument.cpp faxexpand.cp
 
 okular_add_generator(okularGenerator_fax ${okularGenerator_fax_PART_SRCS})
 
-target_link_libraries(okularGenerator_fax okularcore KF6::I18n Qt6::Xml)
+target_link_libraries(okularGenerator_fax okularcore KF${OKULAIR_QT_MAJOR}::I18n Qt${OKULAIR_QT_MAJOR}::Xml)
 
 ########### install files ###############
 if (BUILD_DESKTOP)

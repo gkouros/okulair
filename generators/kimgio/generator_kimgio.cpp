@@ -99,7 +99,12 @@ bool KIMGIOGenerator::loadDocumentInternal(const QByteArray &fileData, const QSt
     // convert color space to sRGB
     m_img.convertToColorSpace(QColorSpace::SRgb);
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector.resize(1);
+#else
+    while (pagesVector.size() < 1) pagesVector.append(nullptr);
+    while (pagesVector.size() > 1) pagesVector.removeLast();
+#endif
 
     Okular::Page *page = new Okular::Page(0, m_img.width(), m_img.height(), Okular::Rotation0);
     pagesVector[0] = page;

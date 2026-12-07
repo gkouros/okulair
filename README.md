@@ -83,6 +83,17 @@ the planned OkulAIr AI features.
 The desktop build requires CMake 3.22+, Qt 6.8+, KDE Frameworks 6.13+, and
 Poppler 25.03+ for PDF support. Your distribution must provide these versions.
 
+An experimental native Ubuntu 24.04 port is available on this branch. Its
+installer uses Qt 5 and KDE Frameworks 5:
+
+```bash
+./scripts/install-okulair.sh --ubuntu-24.04 --install-deps
+```
+
+The Ubuntu 24.04 build has limitations in Poppler 24.02, including disabled
+PDF signing and unsupported reset/submit form links. See the [porting
+notes](docs/ubuntu-24.04-port.md) before relying on it.
+
 On Ubuntu/Debian, clone the checkout and run the installer:
 
 ```bash

@@ -22,8 +22,12 @@
 
 #include "config-okular.h"
 #if HAVE_X11
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <KX11Extras>
 #include <private/qtx11extras_p.h>
+#else
+#include <QX11Info>
+#endif
 #endif
 #if HAVE_DBUS
 #include <QDBusConnectionInterface>
@@ -106,7 +110,11 @@ static bool attachExistingInstance(const QStringList &paths, const QString &seri
 
     QScopedPointer<QDBusInterface> bestService;
 #if HAVE_X11
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const int desktop = KWindowSystem::isPlatformX11() ? KX11Extras::currentDesktop() : 0;
+#else
+    const int desktop = KWindowSystem::isPlatformX11() ? KWindowSystem::currentDesktop() : 0;
+#endif
 #else
     const int desktop = 0;
 #endif

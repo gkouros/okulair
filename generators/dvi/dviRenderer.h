@@ -325,7 +325,7 @@ private:
     quint16 numPages;
 
     // TODO: merge into dviPageInfo
-    QList<SimplePageSize> pageSizes;
+    QVector<SimplePageSize> pageSizes;
 
     QMap<QString, Anchor> anchorList;
 

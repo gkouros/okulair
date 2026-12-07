@@ -11,7 +11,7 @@ set(okularGenerator_mobi_PART_SRCS
 
 okular_add_generator(okularGenerator_mobi ${okularGenerator_mobi_PART_SRCS})
 
-target_link_libraries(okularGenerator_mobi okularcore QMobipocket6 KF6::I18n Qt6::Gui)
+target_link_libraries(okularGenerator_mobi okularcore QMobipocket6 KF${OKULAIR_QT_MAJOR}::I18n Qt${OKULAIR_QT_MAJOR}::Gui)
 
 ########### install files ###############
 if (BUILD_DESKTOP)

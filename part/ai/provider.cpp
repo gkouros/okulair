@@ -471,9 +471,9 @@ void Provider::startAccountClient(const Connection &connection, const QString &i
     process->setProcessEnvironment(environment);
     QStringList arguments;
     if (connection.protocol == Protocol::CopilotAccount) {
-        arguments = {QStringLiteral("--silent"),QStringLiteral("--available-tools=okulair_no_tools"),QStringLiteral("--disable-builtin-mcps"),QStringLiteral("--disable-mcp-server=computer-use"),QStringLiteral("--no-experimental"),QStringLiteral("--no-custom-instructions"),QStringLiteral("-p"),QStringLiteral("Answer the document question supplied on standard input. Do not use tools.")};
+        arguments = QStringList{QStringLiteral("--silent"),QStringLiteral("--available-tools=okulair_no_tools"),QStringLiteral("--disable-builtin-mcps"),QStringLiteral("--disable-mcp-server=computer-use"),QStringLiteral("--no-experimental"),QStringLiteral("--no-custom-instructions"),QStringLiteral("-p"),QStringLiteral("Answer the document question supplied on standard input. Do not use tools.")};
     } else {
-        arguments = {QStringLiteral("--output-format"),QStringLiteral("json"),QStringLiteral("-p"),QStringLiteral("Answer the document question supplied on standard input. Do not use tools.")};
+        arguments = QStringList{QStringLiteral("--output-format"),QStringLiteral("json"),QStringLiteral("-p"),QStringLiteral("Answer the document question supplied on standard input. Do not use tools.")};
         if (connection.protocol == Protocol::GeminiAccount) arguments << QStringLiteral("--extensions") << QStringLiteral("none");
         else arguments << QStringLiteral("--safe-mode") << QStringLiteral("--max-tool-calls") << QStringLiteral("0") << QStringLiteral("--max-session-turns") << QStringLiteral("1") << QStringLiteral("--max-wall-time") << (connection.effort.isEmpty() ? QStringLiteral("180s") : QStringLiteral("600s"));
     }

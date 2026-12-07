@@ -253,7 +253,7 @@ int Unrar::startSyncProcess(const ProcessArgs &args)
     mProcess = new QProcess(this);
     connect(mProcess, &QProcess::readyReadStandardOutput, this, &Unrar::readFromStdout);
     connect(mProcess, &QProcess::readyReadStandardError, this, &Unrar::readFromStderr);
-    connect(mProcess, &QProcess::finished, this, &Unrar::finished);
+    connect(mProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &Unrar::finished);
 
     if (helper->kind->name() == QLatin1String("unar") && args.useLsar) {
         mProcess->start(helper->lsarPath, args.appArgs, QIODevice::ReadWrite | QIODevice::Unbuffered);

@@ -119,6 +119,10 @@ void ChatGPTAuthTest::signedIdentity()
     QVERIFY(ChatGPTAuth::verifyIdToken(jwt, jwks, QStringLiteral("oaiapp_test"), QStringLiteral("wrong-nonce"), &error).isEmpty());
     auto expired = claims; expired.insert(QStringLiteral("exp"), now - 100);
     QVERIFY(ChatGPTAuth::verifyIdToken(token(expired), jwks, QStringLiteral("oaiapp_test"), QStringLiteral("test-nonce"), &error).isEmpty());
+    auto invalidExpiry = claims; invalidExpiry.insert(QStringLiteral("exp"), double(now) + 300.5);
+    QVERIFY(ChatGPTAuth::verifyIdToken(token(invalidExpiry), jwks, QStringLiteral("oaiapp_test"), QStringLiteral("test-nonce"), &error).isEmpty());
+    invalidExpiry.insert(QStringLiteral("exp"), QStringLiteral("9999999999"));
+    QVERIFY(ChatGPTAuth::verifyIdToken(token(invalidExpiry), jwks, QStringLiteral("oaiapp_test"), QStringLiteral("test-nonce"), &error).isEmpty());
     auto wrongIssuer = claims; wrongIssuer.insert(QStringLiteral("iss"), QStringLiteral("https://evil.example"));
     QVERIFY(ChatGPTAuth::verifyIdToken(token(wrongIssuer), jwks, QStringLiteral("oaiapp_test"), QStringLiteral("test-nonce"), &error).isEmpty());
     auto tampered = jwt;
@@ -135,6 +139,11 @@ void ChatGPTAuthTest::rejectUnsignedAndMissingGrant()
     const QJsonObject tokens{{QStringLiteral("scope"), QStringLiteral("openid resource.invoke chatgpt.tokens.use.direct")}, {QStringLiteral("access_token"), QStringLiteral("fake-access")},
                              {QStringLiteral("token_type"), QStringLiteral("Bearer")}, {QStringLiteral("expires_in"), 3600}};
     QVERIFY(ChatGPTAuth::grantError(tokens).isEmpty());
+    auto invalidTokens = tokens;
+    for (const auto &expiry : {QJsonValue(3600.5), QJsonValue(QStringLiteral("3600")), QJsonValue(1e30), QJsonValue(-1)}) {
+        invalidTokens.insert(QStringLiteral("expires_in"), expiry);
+        QVERIFY(!ChatGPTAuth::grantError(invalidTokens).isEmpty());
+    }
 }
 
 void ChatGPTAuthTest::browserCallbackAndPkce()

@@ -9,7 +9,9 @@
 #include "widgetdrawingtools.h"
 
 #include <KColorButton>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <KLocalization>
+#endif
 #include <KLocalizedString>
 
 #include <QApplication>
@@ -35,7 +37,11 @@ DlgPresentation::DlgPresentation(QWidget *parent)
     advanceAutomatically->setObjectName(QStringLiteral("kcfg_SlidesAdvance"));
 
     QSpinBox *advanceTime = new QSpinBox(this);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KLocalization::setupSpinBoxFormatString(advanceTime, ki18ncp("@label:spinbox Advance automatically: Every n second", "every %v second", "every %v seconds"));
+#else
+    advanceTime->setSuffix(i18nc("@label:spinbox time unit", " s"));
+#endif
     advanceTime->setObjectName(QStringLiteral("kcfg_SlidesAdvanceTime"));
 
     QHBoxLayout *advanceAutomaticallyLayout = new QHBoxLayout();
@@ -155,7 +161,7 @@ PreferredScreenSelector::PreferredScreenSelector(QWidget *parent)
 
     // KConfigWidgets setup:
     setProperty("kcfg_property", QByteArray("preferredScreen"));
-    connect(this, &QComboBox::currentIndexChanged, [this](int index) { Q_EMIT preferredScreenChanged(index - k_specialScreenCount); });
+    connect(this, QOverload<int>::of(&QComboBox::currentIndexChanged), [this](int index) { Q_EMIT preferredScreenChanged(index - k_specialScreenCount); });
 }
 
 void PreferredScreenSelector::repopulateList()

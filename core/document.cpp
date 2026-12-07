@@ -57,12 +57,33 @@
 #include <KIO/JobUiDelegate>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/OpenUrlJob>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <KRun>
+#endif
 #include <KLocalizedString>
 #include <KMacroExpander>
 #include <KPluginMetaData>
 #include <KProcess>
 #include <KShell>
 #include <kzip.h>
+
+namespace
+{
+template<typename Map> struct KeyValueRange {
+    Map &map;
+    auto begin() const { return map.keyValueBegin(); }
+    auto end() const { return map.keyValueEnd(); }
+};
+template<typename Map> KeyValueRange<Map> keyValueRange(Map &map) { return {map}; }
+bool isExecutableFile(const QUrl &url, const QString &mimeType)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return KIO::OpenUrlJob::isExecutableFile(url, mimeType);
+#else
+    return KRun::isExecutableFile(url, mimeType);
+#endif
+}
+}
 
 // local includes
 #include "action.h"
@@ -191,7 +212,7 @@ QString DocumentPrivate::pagesSizeString() const
             // Figure out which page size is most frequent
             int largestFrequencySeen = 0;
             QString mostCommonPageSize;
-            for (const auto &[key, value] : pageSizeFrequencies.asKeyValueRange()) {
+            for (const auto &[key, value] : keyValueRange(pageSizeFrequencies)) {
                 if (value > largestFrequencySeen) {
                     largestFrequencySeen = value;
                     mostCommonPageSize = key;
@@ -1028,7 +1049,11 @@ bool DocumentPrivate::savePageDocumentInfo(QTemporaryFile *infoFile, int what) c
         QString xml = doc.toString();
 
         QTextStream os(infoFile);
+        #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         os.setEncoding(QStringConverter::Utf8);
+#else
+        os.setCodec("UTF-8");
+#endif
         os << xml;
         return true;
     }
@@ -1338,7 +1363,11 @@ void DocumentPrivate::saveDocumentInfo() const
     // 3. Save DOM to XML file
     QString xml = doc.toString();
     QTextStream os(&infoFile);
-    os.setEncoding(QStringConverter::Utf8);
+    #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        os.setEncoding(QStringConverter::Utf8);
+#else
+        os.setCodec("UTF-8");
+#endif
     os << xml;
     infoFile.close();
 }
@@ -1577,7 +1606,7 @@ void DocumentPrivate::slotGeneratorConfigChanged()
 
     // reparse generator config and if something changed clear Pages
     bool configchanged = false;
-    for (const auto &[key, value] : m_loadedGenerators.asKeyValueRange()) {
+    for (const auto &[key, value] : keyValueRange(m_loadedGenerators)) {
         Okular::ConfigInterface *iface = generatorConfig(value);
         if (iface) {
             bool it_changed = iface->reparseConfig();
@@ -1615,7 +1644,7 @@ void DocumentPrivate::refreshPixmaps(int pageNumber)
     }
 
     QList<Okular::PixmapRequest *> pixmapsToRequest;
-    for (const auto &[key, value] : page->d->m_pixmaps.asKeyValueRange()) {
+    for (const auto &[key, value] : keyValueRange(page->d->m_pixmaps)) {
         const QSize size = value.m_pixmap->size();
         PixmapRequest *p = new PixmapRequest(key, pageNumber, size.width(), size.height(), 1 /* dpr */, 1, PixmapRequest::Asynchronous);
         p->d->mForce = true;
@@ -1847,7 +1876,7 @@ void DocumentPrivate::doContinueAllDocumentSearch(QSet<int> *pagesToNotify, QHas
 
         search->isCurrentlySearching = false;
         bool foundAMatch = pageMatches->count() != 0;
-        for (auto [key, value] : pageMatches->asKeyValueRange()) {
+        for (auto [key, value] : keyValueRange(*pageMatches)) {
             for (RegularAreaRect *&match : value) {
                 key->d->setHighlight(*match, search->cachedColor, searchID);
                 delete match;
@@ -1969,7 +1998,7 @@ void DocumentPrivate::doContinueGooglesDocumentSearch(QSet<int> *pagesToNotify, 
 
         search->isCurrentlySearching = false;
         bool foundAMatch = pageMatches->count() != 0;
-        for (auto [page, matches] : pageMatches->asKeyValueRange()) {
+        for (auto [page, matches] : keyValueRange(*pageMatches)) {
             for (auto &[area, color] : matches) {
                 page->d->setHighlight(*area, color, searchID);
                 delete area;
@@ -2145,7 +2174,7 @@ void DocumentPrivate::loadSyncFile(const QString &filePath)
         }
     }
 
-    QList<QList<Okular::SourceRefObjectRect *>> refRects(m_pagesVector.size());
+    QVector<QList<Okular::SourceRefObjectRect *>> refRects(m_pagesVector.size());
     for (const pdfsyncpoint &pt : std::as_const(points)) {
         // drop pdfsync points not completely valid
         if (pt.page < 0 || pt.page >= m_pagesVector.size()) {
@@ -2282,7 +2311,11 @@ QList<KPluginMetaData> DocumentPrivate::availableGenerators()
 {
     static QList<KPluginMetaData> result;
     if (result.isEmpty()) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         result = KPluginMetaData::findPlugins(QStringLiteral("okular_generators"));
+#else
+        result = KPluginMetaData::findPlugins(QStringLiteral("okular_generators")).toList();
+#endif
     }
     return result;
 }
@@ -3899,7 +3932,7 @@ void Document::searchText(int searchID, const QString &text, bool fromStart, Qt:
     }
     // 4. GOOGLE* - process all document marking pages
     else if (type == GoogleAll || type == GoogleAny) {
-        QHash<Page *, QList<QPair<RegularAreaRect *, QColor>>> *pageMatches = new QHash<Page *, QList<QPair<RegularAreaRect *, QColor>>>;
+        auto *pageMatches = new QHash<Page *, QList<DocumentPrivate::MatchColor>>;
         const QStringList words = text.split(QLatin1Char(' '), Qt::SkipEmptyParts);
 
         // search and highlight every word in 'text' on all pages
@@ -4181,13 +4214,13 @@ void Document::processAction(const Action *action)
         QMimeDatabase db;
         QMimeType mime = db.mimeTypeForUrl(url);
         // Check executables
-        if (KIO::OpenUrlJob::isExecutableFile(url, mime.name())) {
+        if (isExecutableFile(url, mime.name())) {
             // Don't have any pdf that uses this code path, just a guess on how it should work
             if (!exe->parameters().isEmpty()) {
                 url = d->giveAbsoluteUrl(exe->parameters());
                 mime = db.mimeTypeForUrl(url);
 
-                if (KIO::OpenUrlJob::isExecutableFile(url, mime.name())) {
+                if (isExecutableFile(url, mime.name())) {
                     // this case is a link pointing to an executable with a parameter
                     // that also is an executable, possibly a hand-crafted pdf
                     Q_EMIT error(i18n("The document is trying to execute an external application and, for your safety, Okular does not allow that."), -1);
@@ -4884,12 +4917,12 @@ void Document::fillConfigDialog(KConfigDialog *dialog)
     // this sorts by internal id which is not awesome, but at least the sorting
     // is stable between runs that before it wasn't
     QMap<QString, GeneratorInfo> sortedGenerators;
-    for (const auto &[key, value] : d->m_loadedGenerators.asKeyValueRange()) {
+    for (const auto &[key, value] : keyValueRange(d->m_loadedGenerators)) {
         sortedGenerators.insert(key, value);
     }
 
     bool pagesAdded = false;
-    for (const auto &[key, value] : sortedGenerators.asKeyValueRange()) {
+    for (const auto &[key, value] : keyValueRange(sortedGenerators)) {
         Okular::ConfigInterface *iface = d->generatorConfig(value);
         if (iface) {
             iface->addPages(dialog);

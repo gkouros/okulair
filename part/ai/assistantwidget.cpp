@@ -65,7 +65,11 @@
 #include <QFileDialog>
 #include <QImageReader>
 #include <QBuffer>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <QStringDecoder>
+#else
+#include <QTextCodec>
+#endif
 #include <QTabBar>
 #include <QCheckBox>
 
@@ -174,8 +178,8 @@ AssistantWidget::AssistantWidget(Okular::Document *document, QWidget *parent)
     m_effort->addItem(i18n("Default"),QString());
     form->addRow(i18n("Thinking effort:"),m_effort);
     connect(m_modelPicker,&QComboBox::currentTextChanged,this,[this] { updateEffortUi(); });
-    connect(m_modelPicker,&QComboBox::currentIndexChanged,this,[this] { updateEffortUi(); });
-    connect(m_effort,&QComboBox::activated,this,[this] {
+    connect(m_modelPicker,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this] { updateEffortUi(); });
+    connect(m_effort,QOverload<int>::of(&QComboBox::activated),this,[this] {
         KConfigGroup settings(KSharedConfig::openConfig(),QStringLiteral("OkulAIrThinking"));
         settings.writeEntry(effortSettingsKey(),m_effort->currentData().toString()); settings.sync();
     });
@@ -242,7 +246,7 @@ AssistantWidget::AssistantWidget(Okular::Document *document, QWidget *parent)
     settingsLayout->addStretch();
     m_settings->hide(); // Part reparents this widget into the left sidebar.
     connect(showChatButton, &QPushButton::clicked, this, [this] { showChat(); });
-    connect(m_protocol, &QComboBox::currentIndexChanged, this, &AssistantWidget::serviceChanged);
+    connect(m_protocol, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &AssistantWidget::serviceChanged);
     connect(m_endpoint, &QLineEdit::textChanged, this, [this] {
         m_key->clear();
         updateEffortUi();
@@ -256,7 +260,7 @@ AssistantWidget::AssistantWidget(Okular::Document *document, QWidget *parent)
         stop(); m_modelPicker->clear(); m_model->clear(); m_auth->signOut();
     });
     connect(m_usage, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://chatgpt.com/settings/usage"))); });
-    connect(m_accounts, &QComboBox::currentIndexChanged, this, [this] {
+    connect(m_accounts, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] {
         m_resumeQuestion.clear(); m_waitingForModels = false;
         m_provider.cancel(); m_partial.clear(); setBusy(false);
         m_modelPicker->clear(); m_model->clear();
@@ -341,7 +345,9 @@ AssistantWidget::AssistantWidget(Okular::Document *document, QWidget *parent)
         button->setCheckable(true);
         button->setToolTip(tips.at(i));
         button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         button->setStyleSheet(QStringLiteral("QToolButton { padding: 5px; border-radius: 5px; } QToolButton:checked { border: 2px solid #64E0CA; background: #64E0CA; color: #102A25; }"));
+#endif
         m_scope->addButton(button, i);
         scopeLayout->addWidget(button);
     }
@@ -389,7 +395,9 @@ AssistantWidget::AssistantWidget(Okular::Document *document, QWidget *parent)
     m_question->setObjectName(QStringLiteral("aiQuestion"));
     m_question->setPlaceholderText(i18n("Ask about the chosen context…\nEnter to send · Shift+Enter for a new line"));
     m_question->setMaximumHeight(95);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_question->setStyleSheet(QStringLiteral("QPlainTextEdit { border: 1px solid palette(mid); border-radius: 7px; padding: 6px; }"));
+#endif
     layout->addWidget(m_question);
 
     m_question->installEventFilter(this);
@@ -565,6 +573,15 @@ void AssistantWidget::submit()
 
 bool AssistantWidget::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_history && event->type() == QEvent::PaletteChange && !m_paletteRenderPending) {
+        // The text document contains palette-derived colors. Rebuild after the
+        // widget has processed the palette change, preserving scroll/selection.
+        m_paletteRenderPending = true;
+        QTimer::singleShot(0, this, [this] {
+            m_paletteRenderPending = false;
+            if (m_history && m_streamTimer) render();
+        });
+    }
     if (watched == m_dockHost && m_chatDock) {
         if (event->type() == QEvent::Hide && m_chatDock->isFloating() && !m_chatDock->isHidden()) {
             m_dockStateBeforeHide = m_dockHost->saveState(1);
@@ -1042,9 +1059,16 @@ void AssistantWidget::attachFile(const QString &path)
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly) || file.size() > 320000) { showError(i18n("This text file is too large or cannot be read. Attach a shorter excerpt.")); return; }
         const auto bytes = file.readAll();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         QStringDecoder decoder(QStringDecoder::Utf8);
         text = decoder(bytes);
-        if (decoder.hasError() || text.contains(QChar::Null)) { showError(i18n("Text attachments must contain valid UTF-8 text.")); return; }
+        const bool invalidUtf8 = decoder.hasError();
+#else
+        QTextCodec::ConverterState state;
+        text = QTextCodec::codecForName("UTF-8")->toUnicode(bytes.constData(), bytes.size(), &state);
+        const bool invalidUtf8 = state.invalidChars || state.remainingChars;
+#endif
+        if (invalidUtf8 || text.contains(QChar::Null)) { showError(i18n("Text attachments must contain valid UTF-8 text.")); return; }
     }
     if (text.trimmed().isEmpty() || text.size() > 80000) { showError(i18n("Attach a nonempty excerpt of at most 80,000 characters.")); return; }
     m_attachments.append(QJsonObject{{QStringLiteral("name"), info.fileName()}, {QStringLiteral("text"), text}});
@@ -1264,7 +1288,12 @@ void AssistantWidget::start(const QString &question, const QString &kind)
         QTimer::singleShot(0, this, [this, generation] { extract(0, generation); });
     } else {
         m_context = m_focus.text;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         m_pages.resize(m_document->pages());
+#else
+        while (m_pages.size() < int(m_document->pages())) m_pages.append(QString());
+        while (m_pages.size() > int(m_document->pages())) m_pages.removeLast();
+#endif
         for (const auto &entry : m_focus.regions) {
             const int page = entry.toObject().value(QStringLiteral("page")).toInt(-1);
             if (page >= 0 && page < int(m_document->pages())) {
@@ -1445,7 +1474,13 @@ void AssistantWidget::finish(const QString &text, const QString &error)
             const QScopedValueRollback<bool> writing(m_writing, true);
             const auto explanation = text.left(2000).replace(QStringLiteral("\\n"), QStringLiteral(" ")).simplified();
             const bool copiedPassage = m_annotationBefore.simplified() == m_annotationQuote;
-            const auto contents = (m_annotationBefore.trimmed().isEmpty() || copiedPassage ? QString() : m_annotationBefore.trimmed() + QStringLiteral("\n\n")) + i18n("AI explanation (%1): %2", m_active.model, explanation);
+            QString contents = m_annotationBefore.trimmed();
+            if (copiedPassage) {
+                contents.clear();
+            } else if (!contents.isEmpty()) {
+                contents += QStringLiteral("\n\n");
+            }
+            contents += i18n("AI explanation (%1): %2", m_active.model, explanation);
             m_document->editPageAnnotationContents(m_annotationPage, annotation, contents, 0, 0, 0, false);
         }
         m_annotationTarget.clear(); m_partial.clear(); m_focus = {}; setBusy(false);
@@ -1517,7 +1552,12 @@ void AssistantWidget::recover()
         return;
     }
     const QFileInfo source(m_document->currentDocument().toLocalFile());
-    if (record.value(QStringLiteral("size")).toInteger() != source.size() || record.value(QStringLiteral("modified")).toInteger() != source.lastModified().toMSecsSinceEpoch()) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    const bool revisionMismatch = record.value(QStringLiteral("size")).toInteger() != source.size() || record.value(QStringLiteral("modified")).toInteger() != source.lastModified().toMSecsSinceEpoch();
+#else
+    const bool revisionMismatch = record.value(QStringLiteral("size")) != QJsonValue(double(source.size())) || record.value(QStringLiteral("modified")) != QJsonValue(double(source.lastModified().toMSecsSinceEpoch()));
+#endif
+    if (revisionMismatch) {
         m_status->setText(i18n("A recovery copy exists for an older file revision. It was not applied."));
         return;
     }
@@ -1568,9 +1608,19 @@ void AssistantWidget::serviceChanged()
     m_endpoint->setText(preset.baseUrl);
     const bool subscription = chatGPTSelected();
     const bool accountClient = Provider::accountClient(preset.protocol);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
     m_connectionForm->setRowVisible(m_endpoint, !subscription && !accountClient);
     m_connectionForm->setRowVisible(m_key, !subscription && !accountClient);
     m_connectionForm->setRowVisible(m_accounts, subscription);
+#else
+    const auto setRowVisible = [this](QWidget *field, bool visible) {
+        field->setVisible(visible);
+        if (auto *label = m_connectionForm->labelForField(field)) label->setVisible(visible);
+    };
+    setRowVisible(m_endpoint, !subscription && !accountClient);
+    setRowVisible(m_key, !subscription && !accountClient);
+    setRowVisible(m_accounts, subscription);
+#endif
     m_model->setReadOnly(subscription);
     m_model->setPlaceholderText(subscription ? i18n("Sign in to load available models") : i18n("Select a model or enter its ID"));
     for (auto *button : {m_signOut, m_addAccount, m_usage}) button->setVisible(subscription);

@@ -18,7 +18,11 @@
 #include <KLocalizedString>
 #include <QFileInfo>
 #include <QTemporaryFile>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <poppler-qt6.h>
+#else
+#include <poppler-qt5.h>
+#endif
 
 extern Okular::Action *createLinkFromPopplerLink(std::variant<const Poppler::Link *, std::unique_ptr<Poppler::Link>> popplerLink);
 #define SET_ANNOT_ACTIONS                                                                                                                                                                                                                      \
@@ -386,7 +390,12 @@ void PopplerFormFieldChoice::setEditChoice(const QString &text)
 
 void PopplerFormFieldChoice::setAppearanceChoiceText(const QString &text)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     m_field->setAppearanceChoiceText(text);
+#else
+    // Poppler 24.02 has no API to alter only the displayed choice appearance.
+    Q_UNUSED(text)
+#endif
 }
 
 Qt::Alignment PopplerFormFieldChoice::textAlignment() const
@@ -410,6 +419,7 @@ PopplerFormFieldSignature::PopplerFormFieldSignature(std::unique_ptr<Poppler::Fo
         validateOptions = validateOptions | Poppler::FormFieldSignature::ValidateWithoutOCSPRevocationCheck;
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     auto result = m_field->validateAsync(static_cast<Poppler::FormFieldSignature::ValidateOptions>(validateOptions));
     m_info = fromPoppler(result.first);
     m_asyncObject = result.second;
@@ -419,6 +429,9 @@ PopplerFormFieldSignature::PopplerFormFieldSignature(std::unique_ptr<Poppler::Fo
             callback();
         }
     });
+#else
+    m_info = fromPoppler(m_field->validate(static_cast<Poppler::FormFieldSignature::ValidateOptions>(validateOptions)));
+#endif
     SET_ACTIONS
 }
 
@@ -486,8 +499,10 @@ PopplerFormFieldSignature::SignatureType PopplerFormFieldSignature::signatureTyp
         return Okular::FormFieldSignature::UnsignedSignature;
     case Poppler::FormFieldSignature::UnknownSignatureType:
         return Okular::FormFieldSignature::UnknownType;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case Poppler::FormFieldSignature::G10cPgpSignatureDetached:
         return Okular::FormFieldSignature::G10cPgpSignatureDetached;
+#endif
     }
     return Okular::FormFieldSignature::UnknownType;
 }
@@ -506,6 +521,7 @@ Okular::SigningResult fromPoppler(Poppler::FormFieldSignature::SigningResult r)
         return Okular::SigningResult::GenericSigningError;
     case Poppler::FormFieldSignature::SigningSuccess:
         return Okular::SigningResult::SigningSuccess;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case Poppler::FormFieldSignature::InternalError:
         return Okular::SigningResult::InternalSigningError;
     case Poppler::FormFieldSignature::KeyMissing:
@@ -516,6 +532,7 @@ Okular::SigningResult fromPoppler(Poppler::FormFieldSignature::SigningResult r)
         return Okular::SigningResult::SignatureWriteFailed;
     case Poppler::FormFieldSignature::BadPassphrase:
         return Okular::SigningResult::BadPassphrase;
+#endif
 #if POPPLER_VERSION_MACRO >= QT_VERSION_CHECK(26, 9, 50)
     case Poppler::FormFieldSignature::UnsupportedSignatureType:
         return Okular::SigningResult::UnsupportedSignatureType;

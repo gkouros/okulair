@@ -30,7 +30,7 @@ public:
     void setWordWrap(bool wrap);
     void setText(const QString &text);
     bool isChecked() const;
-    void setInnerObjectName(QAnyStringView name)
+    void setInnerObjectName(const QString &name)
     {
         m_checkbox->setObjectName(name);
     }

@@ -63,11 +63,19 @@ bool Document::open()
         device = entry->createDevice();
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     auto result = mDocument.setContent(device, QDomDocument::ParseOption::UseNamespaceProcessing);
     if (!result) {
         setError(i18n("Invalid XML document: %1", result.errorMessage));
         return false;
     }
+#else
+    QString errorMessage;
+    if (!mDocument.setContent(device, true, &errorMessage)) {
+        setError(i18n("Invalid XML document: %1", errorMessage));
+        return false;
+    }
+#endif
 
     return true;
 }

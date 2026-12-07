@@ -1,5 +1,6 @@
 #include "signingcertificatelistmodel.h"
 #include <KLocalizedString>
+#include <QIcon>
 #include <QRegularExpression>
 
 SigningCertificateListModel::SigningCertificateListModel(const QList<Okular::CertificateInfo> &certs, QObject *parent)
@@ -23,13 +24,13 @@ SigningCertificateListModel::SigningCertificateListModel(const QList<Okular::Cer
         } else {
             m_types |= SignaturePartUtils::CertificateType::SMime;
         }
-        m_minWidth = std::max(
+        m_minWidth = std::max<qsizetype>(
             m_minWidth,
             std::max(cert.nickName().size(),
                      cert.subjectInfo(Okular::CertificateInfo::EmailAddress, Okular::CertificateInfo::EmptyString::Empty).size() + cert.subjectInfo(Okular::CertificateInfo::CommonName, Okular::CertificateInfo::EmptyString::Empty).size()));
     }
     // this would mean an empty list and that code should not have been called
-    Q_ASSERT(m_types != SignaturePartUtils::CertificateType::None);
+    Q_ASSERT(m_types != SignaturePartUtils::CertificateTypes(SignaturePartUtils::CertificateType::None));
 }
 
 bool SigningCertificateListModel::hasIcons() const
@@ -125,7 +126,7 @@ QVariant SigningCertificateListModel::data(const QModelIndex &index, int role) c
 
 bool FilterSigningCertificateTypeListModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
-    if (m_types == SignaturePartUtils::CertificateType::None) {
+    if (m_types == SignaturePartUtils::CertificateTypes(SignaturePartUtils::CertificateType::None)) {
         return true;
     }
     if (!sourceModel()) {
@@ -149,7 +150,7 @@ void FilterSigningCertificateTypeListModel::setAllowedTypes(SignaturePartUtils::
 {
     if (types != m_types) {
         m_types = types;
-        invalidateRowsFilter();
+        invalidateFilter();
     }
 }
 

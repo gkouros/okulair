@@ -177,7 +177,7 @@ void AssistantWidget::initHighlightTools()
     m_density->addItems({i18n("Light"), i18n("Balanced"), i18n("Detailed")});
     const KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights"));
     m_density->setCurrentIndex(qBound(0, config.readEntry("Density", 1), 2)); densityRow->addWidget(m_density, 1); layout->addLayout(densityRow);
-    connect(m_density, &QComboBox::currentIndexChanged, this, [](int index) { KConfigGroup c(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights")); c.writeEntry("Density", index); c.sync(); });
+    connect(m_density, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int index) { KConfigGroup c(KSharedConfig::openConfig(), QStringLiteral("OkulAIrHighlights")); c.writeEntry("Density", index); c.sync(); });
     auto *legend = new QLabel(i18n("Check categories to include when highlighting or regenerating. Double-click a category name to edit or delete it. Unchecked categories are hidden in this view."), m_highlightPanel); legend->setWordWrap(true); layout->addWidget(legend);
     m_categoryLegend = new QWidget(m_highlightPanel); m_categoryLegend->setLayout(new QVBoxLayout); layout->addWidget(m_categoryLegend);
     m_categoryEditorControls = new QWidget(m_highlightPanel); auto *controls = new QVBoxLayout(m_categoryEditorControls); controls->setContentsMargins(0,0,0,0);

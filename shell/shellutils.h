@@ -12,7 +12,9 @@
 #include <QString>
 
 #if HAVE_DBUS
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <QLatin1StringView>
+#endif
 #endif
 
 class QUrl;
@@ -38,7 +40,11 @@ QString editorCmd(const QString &serializedOptions);
 
 #if HAVE_DBUS
 // Must be a subname of "org.kde.okular" due to Flatpak not supporting wildcard D-Bus permissions.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 inline constexpr QLatin1StringView kPerProcessDbusPrefix("org.kde.okular.Instance_");
+#else
+inline constexpr QLatin1String kPerProcessDbusPrefix("org.kde.okular.Instance_");
+#endif
 
 QString currentProcessDbusName();
 #endif // HAVE_DBUS

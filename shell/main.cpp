@@ -16,6 +16,7 @@
 #include <KAboutData>
 #include <KCrash>
 #include <KIconTheme>
+#include <kiconthemes_version.h>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KWindowSystem>
@@ -23,6 +24,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QFileOpenEvent>
+#include <QStandardPaths>
 #include <QObject>
 #include <QStringList>
 #include <QTextStream>
@@ -76,6 +78,25 @@ int main(int argc, char **argv)
 
     QApplication app(argc, argv);
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // On GNOME, Qt 5 can resolve KDE icons from a light theme even when the
+    // application palette is dark. Select Breeze for this process when it is
+    // available, and keep it in sync with the selected application palette.
+    const bool gnomeDesktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("GNOME"), Qt::CaseInsensitive);
+    const bool incompleteIcons = !QIcon::hasThemeIcon(QStringLiteral("document-open")) || !QIcon::hasThemeIcon(QStringLiteral("view-sidetree"))
+        || !QIcon::hasThemeIcon(QStringLiteral("draw-freehand"));
+    const bool breezeAvailable = !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icons/breeze/index.theme")).isEmpty()
+        && !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icons/breeze-dark/index.theme")).isEmpty();
+    if (breezeAvailable && (gnomeDesktop || incompleteIcons)) {
+        const auto updateIconTheme = [](const QPalette &palette) {
+            const bool dark = qGray(palette.color(QPalette::Window).rgb()) < 128;
+            QIcon::setThemeName(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze"));
+        };
+        updateIconTheme(app.palette());
+        QObject::connect(&app, &QGuiApplication::paletteChanged, &app, updateIconTheme);
+    }
+#endif
+
     /**
      * Install event filter to handle macOS file opening.
      * This enables double-click and "Open With" on macOS.
@@ -101,8 +122,12 @@ int main(int argc, char **argv)
 
     KAboutData aboutData = okularAboutData();
     KAboutData::setApplicationData(aboutData);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0) && defined(Q_OS_LINUX)
+    QGuiApplication::setDesktopFileName(QStringLiteral("org.okulair.Experimental"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("OkulAIr"));
+#endif
     // set icon for shells which do not use desktop file metadata
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("okular")));
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/okulair/app-icon.png")));
 
     KCrash::initialize();
 

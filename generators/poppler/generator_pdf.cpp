@@ -74,6 +74,17 @@ Q_DECLARE_METATYPE(Poppler::FontInfo)
 static const int defaultPageWidth = 595;
 static const int defaultPageHeight = 842;
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+template<typename T, typename Container>
+static std::vector<std::unique_ptr<T>> takePopplerObjects(const Container &objects)
+{
+    std::vector<std::unique_ptr<T>> result;
+    result.reserve(objects.size());
+    for (auto *object : objects) result.emplace_back(object);
+    return result;
+}
+#endif
+
 static Okular::DocumentSynopsis::ElementBuilder addOutlineItem(const Poppler::OutlineItem &outlineItem);
 
 class PDFOptionsPage : public QWidget, public Okular::PrintOptionsWidgetInterface
@@ -118,7 +129,7 @@ public:
         // If the user selects a scaling mode that requires the use of the
         // "Force rasterization" feature, enable it automatically so they don't
         // have to 1) know this and 2) do it manually
-        connect(m_scaleMode, &QComboBox::currentIndexChanged, this, [=, this](int index) { m_forceRaster->setChecked(index == FitToPage); });
+        connect(m_scaleMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=, this](int index) { m_forceRaster->setChecked(index == FitToPage); });
 
         layout->addWidget(formWidget);
 
@@ -583,7 +594,7 @@ Okular::Action *createLinkFromPopplerLink(std::variant<const Poppler::Link *, st
     case Poppler::Link::Hide: {
         const Poppler::LinkHide *l = static_cast<const Poppler::LinkHide *>(rawPopplerLink);
         QStringList scripts;
-        const QList<QString> targets = l->targets();
+        const auto targets = l->targets();
         for (const QString &target : targets) {
             scripts << QStringLiteral("getField(\"%1\").hidden = %2;").arg(target).arg(l->isShowAction() ? QLatin1String("false") : QLatin1String("true"));
         }
@@ -602,6 +613,7 @@ Okular::Action *createLinkFromPopplerLink(std::variant<const Poppler::Link *, st
         link->setNativeHandle(popplerLinkOCG);
         break;
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case Poppler::Link::ResetForm: {
         if (!std::holds_alternative<std::unique_ptr<Poppler::Link>>(popplerLink)) {
             // See comment above in Link::Rendition
@@ -616,11 +628,12 @@ Okular::Action *createLinkFromPopplerLink(std::variant<const Poppler::Link *, st
     case Poppler::Link::SubmitForm: {
         // TODO
     } break;
+#endif
     }
 
     if (link) {
         QList<Okular::Action *> nextActions;
-        const QList<Poppler::Link *> nextLinks = rawPopplerLink->nextLinks();
+        const auto nextLinks = rawPopplerLink->nextLinks();
         for (const Poppler::Link *nl : nextLinks) {
             nextActions << createLinkFromPopplerLink(nl);
         }
@@ -646,6 +659,12 @@ static QList<Okular::ObjectRect *> generateLinks(std::vector<std::unique_ptr<Pop
     }
     return links;
 }
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+static QList<Okular::ObjectRect *> generateLinks(const QList<Poppler::Link *> &links)
+{
+    return generateLinks(takePopplerObjects<Poppler::Link>(links));
+}
+#endif
 
 /** NOTES on threading:
  * internal: thread race prevention is done via the 'docLock' mutex. the
@@ -709,7 +728,9 @@ PDFGenerator::PDFGenerator(QObject *parent, const QVariantList &args)
     if (activeBackend == Poppler::CryptoSignBackend::GPG) {
         setActiveCertificateBackend(Okular::CertificateInfo::Backend::Gpg);
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     Poppler::setPgpSignaturesAllowed(PDFSettings::enablePgp());
+#endif
     m_signatureSettingsHandle = SignatureSettings::ref();
 }
 
@@ -731,7 +752,7 @@ Okular::Document::OpenResult PDFGenerator::loadDocumentWithPassword(const QStrin
     }
 #endif
     // create PDFDoc for the given file
-    pdfdoc = Poppler::Document::load(filePath, nullptr, nullptr);
+    pdfdoc = std::unique_ptr<Poppler::Document>(Poppler::Document::load(filePath, nullptr, nullptr));
     documentFilePath = filePath;
     return init(pagesVector, password);
 }
@@ -745,7 +766,7 @@ Okular::Document::OpenResult PDFGenerator::loadDocumentFromDataWithPassword(cons
     }
 #endif
     // create PDFDoc for the given file
-    pdfdoc = Poppler::Document::loadFromData(fileData, nullptr, nullptr);
+    pdfdoc = std::unique_ptr<Poppler::Document>(Poppler::Document::loadFromData(fileData, nullptr, nullptr));
     documentFilePath = QString();
     return init(pagesVector, password);
 }
@@ -796,7 +817,12 @@ Okular::Document::OpenResult PDFGenerator::init(QList<Okular::Page *> &pagesVect
         pdfdoc.reset();
         return Okular::Document::OpenError;
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector.resize(pageCount);
+#else
+    while (pagesVector.size() < pageCount) pagesVector.append(nullptr);
+    while (pagesVector.size() > pageCount) pagesVector.removeLast();
+#endif
     rectsGenerated.fill(false, pageCount);
 
     annotationsOnOpenHash.clear();
@@ -809,11 +835,13 @@ Okular::Document::OpenResult PDFGenerator::init(QList<Okular::Page *> &pagesVect
     // create annotation proxy
     annotProxy = new PopplerAnnotationProxy(pdfdoc.get(), userMutex(), &annotationsOnOpenHash);
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     setAdditionalDocumentAction(Okular::Document::CloseDocument, createLinkFromPopplerLink(pdfdoc->additionalAction(Poppler::Document::CloseDocument)));
     setAdditionalDocumentAction(Okular::Document::SaveDocumentStart, createLinkFromPopplerLink(pdfdoc->additionalAction(Poppler::Document::SaveDocumentStart)));
     setAdditionalDocumentAction(Okular::Document::SaveDocumentFinish, createLinkFromPopplerLink(pdfdoc->additionalAction(Poppler::Document::SaveDocumentFinish)));
     setAdditionalDocumentAction(Okular::Document::PrintDocumentStart, createLinkFromPopplerLink(pdfdoc->additionalAction(Poppler::Document::PrintDocumentStart)));
     setAdditionalDocumentAction(Okular::Document::PrintDocumentFinish, createLinkFromPopplerLink(pdfdoc->additionalAction(Poppler::Document::PrintDocumentFinish)));
+#endif
 
     // the file has been loaded correctly
     return Okular::Document::OpenSuccess;
@@ -850,7 +878,7 @@ PDFGenerator::SwapBackingFileResult PDFGenerator::swapBackingFile(QString const 
     if (oldRectsGenerated.count() == rectsGenerated.count()) {
         for (int i = 0; i < oldRectsGenerated.count(); ++i) {
             if (oldRectsGenerated[i]) {
-                std::unique_ptr<Poppler::Page> pp = pdfdoc->page(i);
+                std::unique_ptr<Poppler::Page> pp(pdfdoc->page(i));
                 if (pp) {
                     Okular::Page *page = newPagesVector[i];
                     page->setObjectRects(generateLinks(pp->links()));
@@ -889,7 +917,7 @@ void PDFGenerator::loadPages(QList<Okular::Page *> &pagesVector, int rotation, b
     double w = 0, h = 0;
     for (int i = 0; i < count; i++) {
         // get xpdf page
-        std::unique_ptr<Poppler::Page> p = pdfdoc->page(i);
+        std::unique_ptr<Poppler::Page> p(pdfdoc->page(i));
         Okular::Page *page;
         if (p) {
             const QSizeF pSize = p->pageSizeF();
@@ -919,11 +947,11 @@ void PDFGenerator::loadPages(QList<Okular::Page *> &pagesVector, int rotation, b
             if (true) { // TODO real check
                 addAnnotations(p.get(), page);
             }
-            std::unique_ptr<Poppler::Link> tmplink = p->action(Poppler::Page::Opening);
+            std::unique_ptr<Poppler::Link> tmplink(p->action(Poppler::Page::Opening));
             if (tmplink) {
                 page->setPageAction(Okular::Page::Opening, createLinkFromPopplerLink(std::move(tmplink)));
             }
-            tmplink = p->action(Poppler::Page::Closing);
+            tmplink = std::unique_ptr<Poppler::Link>(p->action(Poppler::Page::Closing));
             if (tmplink) {
                 page->setPageAction(Okular::Page::Closing, createLinkFromPopplerLink(tmplink.get()));
             }
@@ -955,7 +983,11 @@ void PDFGenerator::loadPages(QList<Okular::Page *> &pagesVector, int rotation, b
     // Once we've added the signatures to all pages except page 0, we add all the missing signatures there
     // we do that because there's signatures that don't belong to any page, but okular needs a page<->signature mapping
     if (count > 0) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         std::vector<std::unique_ptr<Poppler::FormFieldSignature>> allSignatures = pdfdoc->signatures();
+#else
+        auto allSignatures = takePopplerObjects<Poppler::FormFieldSignature>(pdfdoc->signatures());
+#endif
         std::unique_ptr<Poppler::Page> page0(pdfdoc->page(0));
         QList<Okular::FormField *> page0FormFields = getFormFields(page0.get());
 
@@ -1050,7 +1082,7 @@ const Okular::DocumentSynopsis *PDFGenerator::generateDocumentSynopsis()
     }
 
     userMutex()->lock();
-    const QList<Poppler::OutlineItem> outline = pdfdoc->outline();
+    const auto outline = pdfdoc->outline();
     userMutex()->unlock();
 
     if (outline.isEmpty()) {
@@ -1134,7 +1166,7 @@ Okular::FontInfo::List PDFGenerator::fontsForPage(int page)
     userMutex()->lock();
 
     {
-        std::unique_ptr<Poppler::FontIterator> it = pdfdoc->newFontIterator(page);
+        std::unique_ptr<Poppler::FontIterator> it(pdfdoc->newFontIterator(page));
         if (it->hasNext()) {
             fonts = it->next();
         }
@@ -1220,10 +1252,13 @@ Okular::BackendOpaqueAction::OpaqueActionResult PDFGenerator::opaqueAction(const
     if (const Poppler::LinkOCGState *ocgLink = dynamic_cast<const Poppler::LinkOCGState *>(popplerLink)) {
         pdfdoc->optionalContentModel()->applyLink(const_cast<Poppler::LinkOCGState *>(ocgLink));
         return Okular::BackendOpaqueAction::DoNothing;
-    } else if (const Poppler::LinkResetForm *resetFormLink = dynamic_cast<const Poppler::LinkResetForm *>(popplerLink)) {
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    else if (const Poppler::LinkResetForm *resetFormLink = dynamic_cast<const Poppler::LinkResetForm *>(popplerLink)) {
         pdfdoc->applyResetFormsLink(*resetFormLink);
         return Okular::BackendOpaqueAction::RefreshForms;
     }
+#endif
     return Okular::BackendOpaqueAction::DoNothing;
 }
 
@@ -1326,9 +1361,13 @@ QImage PDFGenerator::image(Okular::PixmapRequest *request)
 
     // 1. Set OutputDev parameters and Generate contents
     // note: thread safety is set on 'false' for the GUI (this) thread
-    std::unique_ptr<Poppler::Page> p = pdfdoc->page(page->number());
+    std::unique_ptr<Poppler::Page> p(pdfdoc->page(page->number()));
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QList<QPair<Poppler::Annotation *, Poppler::Annotation::Flags>> filteredAnnotations;
+#else
+    QList<QPair<Poppler::Annotation *, int>> filteredAnnotations;
+#endif
     for (auto *annotation : page->annotations()) {
         if (!annotation->isHiddenInView()) continue;
         auto *native = qvariant_cast<Poppler::Annotation *>(annotation->nativeId());
@@ -1474,10 +1513,14 @@ Okular::TextPage *PDFGenerator::textPage(Okular::TextRequest *request)
         userMutex()->unlock();
         return nullptr;
     }
-    std::unique_ptr<Poppler::Page> pp = pdfdoc->page(page->number());
+    std::unique_ptr<Poppler::Page> pp(pdfdoc->page(page->number()));
     if (pp) {
         TextExtractionPayload payload(request);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         textList = pp->textList(Poppler::Page::Rotate0, shouldAbortTextExtractionCallback, QVariant::fromValue(&payload));
+#else
+        textList = takePopplerObjects<Poppler::TextBox>(pp->textList(Poppler::Page::Rotate0, shouldAbortTextExtractionCallback, QVariant::fromValue(&payload)));
+#endif
         const QSizeF s = pp->pageSizeF();
         pageWidth = s.width();
         pageHeight = s.height();
@@ -1668,7 +1711,7 @@ Okular::Document::PrintError PDFGenerator::print(QPrinter &printer)
         pstitle = document()->currentDocument().fileName();
     }
 
-    std::unique_ptr<Poppler::PSConverter> psConverter = pdfdoc->psConverter();
+    std::unique_ptr<Poppler::PSConverter> psConverter(pdfdoc->psConverter());
 
     psConverter->setOutputDevice(&tf);
 
@@ -1721,7 +1764,7 @@ QVariant PDFGenerator::metaData(const QString &key, const QVariant &option) cons
         // asking for the page related to a 'named link destination'. the
         // option is the link name. @see addSynopsisChildren.
         userMutex()->lock();
-        std::unique_ptr<Poppler::LinkDestination> ld = pdfdoc->linkDestination(optionString);
+        std::unique_ptr<Poppler::LinkDestination> ld(pdfdoc->linkDestination(optionString));
         userMutex()->unlock();
         if (ld) {
             fillViewportFromLinkDestination(viewport, *ld);
@@ -1748,7 +1791,11 @@ QVariant PDFGenerator::metaData(const QString &key, const QVariant &option) cons
         return pdfdoc->formType() == Poppler::Document::XfaForm;
     } else if (key == QLatin1String("FormCalculateOrder")) {
         QMutexLocker ml(userMutex());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         return QVariant::fromValue<QList<int>>(pdfdoc->formCalculateOrder());
+#else
+        return QVariant::fromValue<QList<int>>(pdfdoc->formCalculateOrder().toList());
+#endif
     } else if (key == QLatin1String("GeneratorExtraDescription")) {
         if (Poppler::Version::string() == QStringLiteral(POPPLER_VERSION)) {
             return i18n("Using Poppler %1", Poppler::Version::string());
@@ -1856,7 +1903,7 @@ bool PDFGenerator::exportTo(const QString &fileName, const Okular::ExportFormat 
         for (int i = 0; i < num; ++i) {
             QString text;
             userMutex()->lock();
-            std::unique_ptr<Poppler::Page> pp = pdfdoc->page(i);
+            std::unique_ptr<Poppler::Page> pp(pdfdoc->page(i));
             if (pp) {
                 text = pp->text(QRect()).normalized(QString::NormalizationForm_C);
             }
@@ -1960,7 +2007,11 @@ void PDFGenerator::addAnnotations(Poppler::Page *popplerPage, Okular::Page *page
     subtypes << Poppler::Annotation::AFileAttachment << Poppler::Annotation::ASound << Poppler::Annotation::AMovie << Poppler::Annotation::AWidget << Poppler::Annotation::AScreen << Poppler::Annotation::AText << Poppler::Annotation::ALine
              << Poppler::Annotation::AGeom << Poppler::Annotation::AHighlight << Poppler::Annotation::AInk << Poppler::Annotation::AStamp << Poppler::Annotation::ACaret;
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     std::vector<std::unique_ptr<Poppler::Annotation>> popplerAnnotations = popplerPage->annotations(subtypes);
+#else
+    auto popplerAnnotations = takePopplerObjects<Poppler::Annotation>(popplerPage->annotations(subtypes));
+#endif
 
     for (auto &a : popplerAnnotations) {
         bool doDelete = true;
@@ -1979,12 +2030,12 @@ void PDFGenerator::addAnnotations(Poppler::Page *popplerPage, Okular::Page *page
                 }
 
                 // The additional actions
-                std::unique_ptr<Poppler::Link> pageOpeningLink = annotScreen->additionalAction(Poppler::Annotation::PageOpeningAction);
+                std::unique_ptr<Poppler::Link> pageOpeningLink(annotScreen->additionalAction(Poppler::Annotation::PageOpeningAction));
                 if (pageOpeningLink) {
                     screenAnnotation->setAdditionalAction(Okular::Annotation::PageOpening, createLinkFromPopplerLink(std::move(pageOpeningLink)));
                 }
 
-                std::unique_ptr<Poppler::Link> pageClosingLink = annotScreen->additionalAction(Poppler::Annotation::PageClosingAction);
+                std::unique_ptr<Poppler::Link> pageClosingLink(annotScreen->additionalAction(Poppler::Annotation::PageClosingAction));
                 if (pageClosingLink) {
                     screenAnnotation->setAdditionalAction(Okular::Annotation::PageClosing, createLinkFromPopplerLink(std::move(pageClosingLink)));
                 }
@@ -1995,12 +2046,12 @@ void PDFGenerator::addAnnotations(Poppler::Page *popplerPage, Okular::Page *page
                 Okular::WidgetAnnotation *widgetAnnotation = static_cast<Okular::WidgetAnnotation *>(newann);
 
                 // The additional actions
-                std::unique_ptr<Poppler::Link> pageOpeningLink = annotWidget->additionalAction(Poppler::Annotation::PageOpeningAction);
+                std::unique_ptr<Poppler::Link> pageOpeningLink(annotWidget->additionalAction(Poppler::Annotation::PageOpeningAction));
                 if (pageOpeningLink) {
                     widgetAnnotation->setAdditionalAction(Okular::Annotation::PageOpening, createLinkFromPopplerLink(std::move(pageOpeningLink)));
                 }
 
-                std::unique_ptr<Poppler::Link> pageClosingLink = annotWidget->additionalAction(Poppler::Annotation::PageClosingAction);
+                std::unique_ptr<Poppler::Link> pageClosingLink(annotWidget->additionalAction(Poppler::Annotation::PageClosingAction));
                 if (pageClosingLink) {
                     widgetAnnotation->setAdditionalAction(Okular::Annotation::PageClosing, createLinkFromPopplerLink(std::move(pageClosingLink)));
                 }
@@ -2094,7 +2145,11 @@ QList<Okular::FormField *> PDFGenerator::getFormFields(Poppler::Page *popplerPag
         return {};
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     std::vector<std::unique_ptr<Poppler::FormField>> popplerFormFields = popplerPage->formFields();
+#else
+    auto popplerFormFields = takePopplerObjects<Poppler::FormField>(popplerPage->formFields());
+#endif
     QList<Okular::FormField *> okularFormFields;
     for (auto &f : popplerFormFields) {
         Okular::FormField *of = nullptr;
@@ -2145,7 +2200,7 @@ bool PDFGenerator::supportsOption(SaveOption option) const
 bool PDFGenerator::save(const QString &fileName, SaveOptions options, QString *errorText)
 {
     Q_UNUSED(errorText);
-    std::unique_ptr<Poppler::PDFConverter> pdfConv = pdfdoc->pdfConverter();
+    std::unique_ptr<Poppler::PDFConverter> pdfConv(pdfdoc->pdfConverter());
 
     pdfConv->setOutputFileName(fileName);
     if (options & SaveChanges) {
@@ -2190,7 +2245,13 @@ Okular::AnnotationProxy *PDFGenerator::annotationProxy() const
 
 bool PDFGenerator::canSign() const
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     return !Poppler::availableCryptoSignBackends().empty();
+#else
+    // The current signing workflow creates a signature annotation, which the
+    // Poppler 24.02 Qt 5 API cannot represent. Do not advertise it as usable.
+    return false;
+#endif
 }
 
 #if POPPLER_VERSION_MACRO > QT_VERSION_CHECK(25, 06, 0)

@@ -72,7 +72,12 @@ public:
     }
     void resizeEvent(QResizeEvent *event) override { QWidget::resizeEvent(event); sync(); }
     void mouseReleaseEvent(QMouseEvent *event) override {
-        if (event->button() == Qt::LeftButton && event->position().x() >= tabs->geometry().right() && event->position().x() < menu->x()) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const auto x = event->position().x();
+#else
+        const auto x = event->localPos().x();
+#endif
+        if (event->button() == Qt::LeftButton && x >= tabs->geometry().right() && x < menu->x()) {
             if (create) { create(); }
             event->accept(); return;
         }

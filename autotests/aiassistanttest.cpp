@@ -921,7 +921,7 @@ void AiAssistantTest::explainManualHighlight()
 {
     QTemporaryDir directory; const auto path=directory.filePath(QStringLiteral("manual.pdf")); QVERIFY(QFile::copy(QStringLiteral(KDESRCDIR "data/file1.pdf"),path));
     Okular::Document document(nullptr); QVERIFY(open(document,path));
-    FakeEndpoint server; server.answer=QStringLiteral("A brief explanation.\nIt preserves your reading position."); QVERIFY(server.listen(QHostAddress::LocalHost));
+    FakeEndpoint server; server.answer=QStringLiteral("A brief explanation — it preserves your reading position.\nKeep reading."); QVERIFY(server.listen(QHostAddress::LocalHost));
     AssistantWidget widget(&document,nullptr); configure(widget,server);
     auto *enabled=widget.settingsWidget()->findChild<QCheckBox *>(QStringLiteral("aiAutoExplainHighlights")); QVERIFY(enabled); enabled->setChecked(true);
     document.requestTextPage(0); const auto *page=document.page(0);
@@ -929,10 +929,19 @@ void AiAssistantTest::explainManualHighlight()
     auto *annotation=new Okular::HighlightAnnotation; annotation->setAuthor(QStringLiteral("Reader")); annotation->setContents(QStringLiteral("some random text\n")); annotation->setBoundingRectangle(area->first());
     for(const auto &rect:*area) { Okular::HighlightAnnotation::Quad quad; quad.setPoint(Okular::NormalizedPoint(rect.left,rect.bottom),0); quad.setPoint(Okular::NormalizedPoint(rect.right,rect.bottom),1); quad.setPoint(Okular::NormalizedPoint(rect.right,rect.top),2); quad.setPoint(Okular::NormalizedPoint(rect.left,rect.top),3); annotation->highlightQuads().append(quad); }
     const auto viewport=document.viewport(); answerSharing(); document.addPageAnnotation(0,annotation,false);
-    QTRY_VERIFY(annotation->contents().contains(QStringLiteral("AI explanation")));
-    QVERIFY(!annotation->contents().contains(QStringLiteral("some random text"))); QVERIFY(!annotation->contents().contains(QLatin1Char('\n')));
+    const QString expected = QStringLiteral("AI explanation (mock-model): A brief explanation — it preserves your reading position. Keep reading.");
+    QTRY_COMPARE(annotation->contents(), expected);
     QCOMPARE(annotation->author(),QStringLiteral("Reader")); QCOMPARE(document.viewport(),viewport);
     QVERIFY(widget.findChild<QTextBrowser *>()->toPlainText().isEmpty());
+    const auto annotationId = annotation->uniqueName();
+    const auto saved = directory.filePath(QStringLiteral("explained.pdf"));
+    QString error;
+    QVERIFY2(document.saveChanges(saved, &error), qPrintable(error));
+    Okular::Document reopened(nullptr);
+    QVERIFY(open(reopened, saved));
+    const auto *savedHighlight = reopened.page(0)->annotation(annotationId);
+    QVERIFY(savedHighlight);
+    QCOMPARE(savedHighlight->contents(), expected);
     enabled->setChecked(false);
 }
 

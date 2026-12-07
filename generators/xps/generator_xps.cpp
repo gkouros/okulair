@@ -954,7 +954,7 @@ void XpsPage::processPath(QPainter *painter, const XpsRenderNode &node)
     att = node.attributes.value(QStringLiteral("StrokeDashArray")).toString();
     if (!att.isEmpty()) {
         const QStringList pieces = att.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        QList<qreal> dashPattern(pieces.count());
+        QVector<qreal> dashPattern(pieces.count());
         bool ok = false;
         for (int i = 0; i < pieces.count(); ++i) {
             qreal value = pieces.at(i).toInt(&ok);
@@ -1407,13 +1407,22 @@ QFont XpsFile::getFontByName(const QString &absoluteFileName, float size)
         return QFont();
     }
     const QString &fontFamily = fontFamilies[0];
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const QStringList fontStyles = QFontDatabase::styles(fontFamily);
+#else
+    QFontDatabase fontDatabase;
+    const QStringList fontStyles = fontDatabase.styles(fontFamily);
+#endif
     if (fontStyles.isEmpty()) {
         qCWarning(OkularXpsDebug) << "The unexpected has happened. No font style for a known font family:" << absoluteFileName << index << fontFamily;
         return QFont();
     }
     const QString &fontStyle = fontStyles[0];
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     return QFontDatabase::font(fontFamily, fontStyle, qRound(size));
+#else
+    return fontDatabase.font(fontFamily, fontStyle, qRound(size));
+#endif
 }
 
 int XpsFile::loadFontByName(const QString &absoluteFileName)
@@ -1653,7 +1662,8 @@ void XpsDocument::parseDocumentStructure(const QString &documentStructureFileNam
                     for (int i = 1; i < outlineLevel; i++) {
                         if (auto maybeParent = lastHierarchy.find(outlineLevel - i); maybeParent != lastHierarchy.end()) {
                             maybeParent->addChild(Okular::DocumentSynopsis::Element {synopsisElement});
-                            lastHierarchy.erase(lastHierarchy.upperBound(outlineLevel - i), lastHierarchy.end());
+                            auto obsolete = lastHierarchy.upperBound(outlineLevel - i);
+                            while (obsolete != lastHierarchy.end()) obsolete = lastHierarchy.erase(obsolete);
                             lastHierarchy.insert(outlineLevel, synopsisElement);
                             added = true;
                             break;
@@ -1987,7 +1997,12 @@ bool XpsGenerator::loadDocument(const QString &fileName, QList<Okular::Page *> &
         return false;
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     pagesVector.resize(m_xpsFile->numPages());
+#else
+    while (pagesVector.size() < m_xpsFile->numPages()) pagesVector.append(nullptr);
+    while (pagesVector.size() > m_xpsFile->numPages()) pagesVector.removeLast();
+#endif
 
     int pagesVectorOffset = 0;
 

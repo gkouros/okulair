@@ -147,7 +147,7 @@ void FormWidgetsController::registerRadioButton(FormWidgetIface *fwButton, Okula
         newdata.group->setExclusive(false);
     }
 
-    connect(newdata.group, &QButtonGroup::buttonClicked, this, &FormWidgetsController::slotButtonClicked);
+    connect(newdata.group, QOverload<QAbstractButton *>::of(&QButtonGroup::buttonClicked), this, &FormWidgetsController::slotButtonClicked);
     m_radios.append(newdata);
 }
 
@@ -1081,7 +1081,7 @@ ComboEdit::ComboEdit(Okular::FormFieldChoice *choice, PageView *pageView)
         lineEdit()->setText(choice->editChoice());
     }
 
-    connect(this, &QComboBox::currentIndexChanged, this, &ComboEdit::slotValueChanged);
+    connect(this, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ComboEdit::slotValueChanged);
     connect(this, &QComboBox::editTextChanged, this, &ComboEdit::slotValueChanged);
     connect(lineEdit(), &QLineEdit::cursorPositionChanged, this, &ComboEdit::slotValueChanged);
 
@@ -1266,7 +1266,7 @@ void ComboEdit::slotRefresh(Okular::FormField *form)
     if (ffc->isEditable() && !ffc->editChoice().isEmpty()) {
         lineEdit()->setText(ffc->editChoice());
     }
-    connect(this, &QComboBox::currentIndexChanged, this, &ComboEdit::slotValueChanged);
+    connect(this, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ComboEdit::slotValueChanged);
     connect(this, &QComboBox::editTextChanged, this, &ComboEdit::slotValueChanged);
 }
 
@@ -1422,7 +1422,7 @@ void SignatureEdit::signUnsignedSignature()
     }                                                                                                                                                                                                                                          \
     void FormClass::mouseReleaseEvent(QMouseEvent *event)                                                                                                                                                                                      \
     {                                                                                                                                                                                                                                          \
-        if (!QWidget::rect().contains(event->position().toPoint())) {                                                                                                                                                                          \
+        if (!QWidget::rect().contains(event->pos())) {                                                                                                                                                                                         \
             BaseClass::mouseReleaseEvent(event);                                                                                                                                                                                               \
             return;                                                                                                                                                                                                                            \
         }                                                                                                                                                                                                                                      \
@@ -1458,7 +1458,7 @@ void SignatureEdit::signUnsignedSignature()
         }                                                                                                                                                                                                                                      \
         BaseClass::leaveEvent(event);                                                                                                                                                                                                          \
     }                                                                                                                                                                                                                                          \
-    void FormClass::enterEvent(QEnterEvent *event)                                                                                                                                                                                             \
+    void FormClass::enterEvent(FormEnterEvent *event)                                                                                                                                                                                          \
     {                                                                                                                                                                                                                                          \
         Okular::Action *act = m_ff->additionalAction(Okular::Annotation::CursorEntering);                                                                                                                                                      \
         if (act) {                                                                                                                                                                                                                             \

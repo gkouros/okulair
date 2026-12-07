@@ -593,11 +593,11 @@ void dviRenderer::draw_page()
     // Calling resize() here rather than clear() means that the memory
     // taken up by the vector is not freed. This is faster than
     // constantly allocating/freeing memory.
-    currentlyDrawnPage->textBoxList.resize(0);
+    currentlyDrawnPage->textBoxList.clear();
 
     RenderedDviPagePixmap *currentDVIPage = dynamic_cast<RenderedDviPagePixmap *>(currentlyDrawnPage);
     if (currentDVIPage) {
-        currentDVIPage->sourceHyperLinkList.resize(0);
+        currentDVIPage->sourceHyperLinkList.clear();
     }
 
 #ifdef PERFORMANCE_MEASUREMENT

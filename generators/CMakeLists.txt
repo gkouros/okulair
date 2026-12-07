@@ -11,9 +11,9 @@ endfunction()
 
 # let's enable the generators properly configured
 
-if(Poppler_Qt6_FOUND)
+if(Poppler_Qt${OKULAIR_QT_MAJOR}_FOUND)
   add_subdirectory(poppler)
-endif(Poppler_Qt6_FOUND)
+endif(Poppler_Qt${OKULAIR_QT_MAJOR}_FOUND)
 
 if(LIBSPECTRE_FOUND)
   add_subdirectory(spectre)

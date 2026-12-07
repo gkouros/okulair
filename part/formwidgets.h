@@ -30,6 +30,11 @@ class PageView;
 class PageViewItem;
 class RadioButtonEdit;
 class QEvent;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+using FormEnterEvent = QEnterEvent;
+#else
+using FormEnterEvent = QEvent;
+#endif
 
 namespace Okular
 {
@@ -162,7 +167,7 @@ protected:                                                                      
     virtual void focusInEvent(QFocusEvent *event) override;                                                                                                                                                                                    \
     virtual void focusOutEvent(QFocusEvent *event) override;                                                                                                                                                                                   \
     virtual void leaveEvent(QEvent *event) override;                                                                                                                                                                                           \
-    virtual void enterEvent(QEnterEvent *event) override;
+    virtual void enterEvent(FormEnterEvent *event) override;
 
 class PushButtonEdit : public QPushButton, public FormWidgetIface
 {

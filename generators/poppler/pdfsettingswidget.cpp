@@ -89,19 +89,22 @@ PDFSettingsWidget::PDFSettingsWidget(QWidget *parent)
         m_pdfsw.kcfg_SignatureBackend->setProperty("kcfg_property", QByteArray("currentData"));
 
         m_pdfsw.kcfg_SignatureBackend->setCurrentIndex(selected);
-        connect(m_pdfsw.kcfg_SignatureBackend, &QComboBox::currentIndexChanged, this, [this](int index) {
+        connect(m_pdfsw.kcfg_SignatureBackend, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
             auto backendEnum = settingStringToPopplerEnum(m_pdfsw.kcfg_SignatureBackend->itemData(index).toString());
             if (!backendEnum) {
                 return;
             }
             Poppler::setActiveCryptoSignBackend(backendEnum.value());
             m_pdfsw.certDBGroupBox->setVisible(backendEnum == Poppler::CryptoSignBackend::NSS);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             m_pdfsw.kcfg_EnablePgp->setVisible(backendEnum == Poppler::CryptoSignBackend::GPG);
+#endif
             m_certificatesAsked = false;
             m_listCertsButton->setVisible(backendEnum == Poppler::CryptoSignBackend::NSS);
             m_tree->setVisible(backendEnum != Poppler::CryptoSignBackend::NSS);
             update();
         });
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         connect(m_pdfsw.kcfg_EnablePgp, &QAbstractButton::toggled, this, [this](bool checked) {
             bool wasAllowed = Poppler::arePgpSignaturesAllowed();
             if (!wasAllowed && checked) {
@@ -116,6 +119,9 @@ PDFSettingsWidget::PDFSettingsWidget(QWidget *parent)
         });
 
         m_pdfsw.kcfg_EnablePgp->setVisible(currentBackend == Poppler::CryptoSignBackend::GPG);
+#else
+        m_pdfsw.kcfg_EnablePgp->hide();
+#endif
         m_pdfsw.certDBGroupBox->setVisible(currentBackend == Poppler::CryptoSignBackend::NSS);
 
         m_pdfsw.loadSignaturesButton->hide();

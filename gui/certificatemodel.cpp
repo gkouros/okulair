@@ -192,7 +192,7 @@ bool CertificateModel::exportCertificateTo(const QString &path)
         bool last = false;
         for (qsizetype i = 0; i < base64.size(); i += 64) {
             qsizetype remainder = base64.size() - i;
-            auto written = targetFile.write(base64.sliced(i, std::min<qsizetype>(64, remainder)));
+            auto written = targetFile.write(base64.mid(i, std::min<qsizetype>(64, remainder)));
             if (last) {
                 qWarning("Some failed write during export");
                 return false;

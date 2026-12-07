@@ -195,7 +195,11 @@ Shell::Shell(const QString &serializedOptions)
     // name which is a bad idea usually.. but it's alright in this
     // case since our Part is made for this Shell
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const auto result = KPluginFactory::loadFactory(KPluginMetaData(QStringLiteral("kf6/parts/okularpart")));
+#else
+    const auto result = KPluginFactory::loadFactory(KPluginMetaData(QStringLiteral("okularpart")));
+#endif
 
     if (!result) {
         // if we couldn't find our Part, we exit since the Shell by

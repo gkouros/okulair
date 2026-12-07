@@ -26,6 +26,9 @@
 
 #include <QDebug>
 #include <QJSEngine>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QQmlEngine>
+#endif
 #include <QThread>
 #include <QTimer>
 #include <stack>
@@ -69,7 +72,11 @@ public:
     void installGlobalCppProperty(const QString &name, QObject *value)
     {
         auto jsValue = m_interpreter.newQObject(value);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         QJSEngine::setObjectOwnership(value, QJSEngine::CppOwnership);
+#else
+        QQmlEngine::setObjectOwnership(value, QQmlEngine::CppOwnership);
+#endif
         m_interpreter.globalObject().setProperty(name, jsValue);
     }
 };

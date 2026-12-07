@@ -3,4 +3,7 @@
     <qresource prefix="/kxmlgui5/okular">
         <file>shell.rc</file>
     </qresource>
+    <qresource prefix="/okulair">
+        <file alias="app-icon.png">../icons/128-apps-okular.png</file>
+    </qresource>
 </RCC>
